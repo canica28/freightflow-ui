@@ -1,0 +1,179 @@
+// Domain entity shapes shared across features.
+
+export const LOAD_STATUSES = [
+  'Draft',
+  'Available',
+  'Carrier assigned',
+  'Dispatched',
+  'Picked up',
+  'In transit',
+  'Delivered',
+  'Cancelled',
+] as const
+
+export type LoadStatus = (typeof LOAD_STATUSES)[number]
+
+export const EQUIPMENT_TYPES = ['Dry Van', 'Reefer', 'Flatbed', 'Other'] as const
+
+export type EquipmentType = (typeof EQUIPMENT_TYPES)[number]
+
+export interface Customer {
+  id: string
+  name: string
+  contact?: string
+  phone?: string
+  email?: string
+  city?: string
+  terms?: string
+  website?: string | null
+  accountSite?: string | null
+  creditReviewStatus?: 'Approved' | 'Pending' | 'Hold' | string
+  creditLimit?: number
+  internalNotes?: string | null
+  shippingHours?: string | null
+  receivingHours?: string | null
+  pickupAppointmentRequired?: boolean
+  deliveryAppointmentRequired?: boolean
+}
+
+export interface Carrier {
+  id: string
+  name: string
+  contact?: string
+  email?: string
+  phone?: string
+  equipment?: EquipmentType
+  expiry?: string
+  active?: boolean
+  dotNumber?: string | null
+  mcNumber?: string | null
+  reviewStatus?: 'Approved' | 'Pending' | 'Rejected' | string
+  safetyRating?: string | null
+  overallRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  authorityRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  insuranceRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  safetyRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  operationRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  companyRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
+  monitorCarrier?: boolean
+  reviewComments?: string | null
+}
+
+export interface Driver {
+  id: string
+  name: string
+  carrierId?: string | null
+  carrier?: string | null
+  phone?: string | null
+}
+
+export interface Load {
+  id: string
+  loadNumber?: string | null
+  customerId: string
+  customer: string
+  reference?: string | null
+  origin: string
+  destination: string
+  pickup: string
+  delivery: string
+  equipment: EquipmentType
+  commodity: string
+  weight: number
+  carrierId?: string | null
+  carrier?: string | null
+  carrierEmail?: string | null
+  driverId?: string | null
+  driver?: string | null
+  status: LoadStatus
+  revenue: number
+  cost: number
+  extra: number
+  pod: boolean
+  specialInstructions?: string | null
+  postingDescription?: string | null
+}
+
+export type Shipment = Load
+
+export interface FinanceRecord {
+  id: string
+  loadId?: string
+  amount: number
+  currency: string
+}
+
+export interface CustomerQuote {
+  id: string
+  quoteNumber: string
+  loadId: string
+  loadNumber?: string | null
+  customerId: string
+  customer: string
+  status: 'Pending' | 'Accepted' | 'Declined' | string
+  pricingType: 'Contract' | 'Spot' | string
+  quoteDate: string
+  totalAmount: number
+  currency: string
+  contactName?: string | null
+  notes?: string | null
+}
+
+export interface CarrierQuote {
+  id: string
+  quoteNumber: string
+  loadId: string
+  loadNumber?: string | null
+  carrierId: string
+  carrier: string
+  carrierEquipment?: string | null
+  carrierTotal: number
+  currency: string
+  estimatedTransitDays?: number | null
+  accepted: boolean
+  networkType: 'Private' | 'Public' | string
+  notes?: string | null
+}
+
+export interface Billing {
+  id: string
+  billingNumber: string
+  loadId: string
+  loadNumber?: string | null
+  customerId: string
+  customer: string
+  billingType: 'Invoice' | 'Credit Memo' | string
+  billingDate: string
+  dueDate?: string | null
+  totalAmount: number
+  amountPaid: number
+  balance: number
+  currency: string
+  status: 'Draft' | 'Sent' | 'Paid' | 'Void' | string
+  notes?: string | null
+}
+
+export interface Payable {
+  id: string
+  payableNumber: string
+  loadId: string
+  loadNumber?: string | null
+  carrierId: string
+  carrier: string
+  settlementStatus:
+    | 'Pending'
+    | 'Documents Requested'
+    | 'Documents Received'
+    | 'Approved for Payment'
+    | 'Paid'
+    | string
+  vendorInvoiceNumber?: string | null
+  vendorInvoiceDate?: string | null
+  paymentTerms?: string | null
+  agreedTotal: number
+  settlementTotal: number
+  variance: number
+  varianceReason?: string | null
+  varianceDescription?: string | null
+  currency: string
+}
