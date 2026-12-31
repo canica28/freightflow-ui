@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../shared/api'
 import {
   Button,
   CheckboxField,
+  CollapsibleSection,
   DataTable,
   FormActions,
   FormGrid,
@@ -87,6 +88,7 @@ function riskVisual(value?: string) {
 
 export function CarrierProfilePage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [carrier, setCarrier] = useState<Carrier | null>(null)
   const [carrierLoads, setCarrierLoads] = useState<Load[]>([])
   const [attachments, setAttachments] = useState<CarrierAttachment[]>([])
@@ -95,7 +97,7 @@ export function CarrierProfilePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<ProfileTab>('details')
+  const [activeTab, setActiveTab] = useState<ProfileTab>('loads')
 
   const [compliance, setCompliance] = useState({
     dotNumber: '',
@@ -155,7 +157,9 @@ export function CarrierProfilePage() {
           reviewComments: data.reviewComments ?? '',
         })
         setInsuranceForm(toInsuranceForm(data.insurance))
-        setMatchForm((f) => ({ ...f, equipment: data.equipment ?? '' }))
+        const firstEq =
+          data.equipment && !data.equipment.includes(',') ? data.equipment : ''
+        setMatchForm((f) => ({ ...f, equipment: firstEq }))
         setError(null)
       })
       .catch((err) => {
@@ -280,9 +284,9 @@ export function CarrierProfilePage() {
   ]
 
   const profileTabs: TabItem<ProfileTab>[] = [
+    { id: 'loads', label: `Loads (${carrierLoads.length})` },
     { id: 'details', label: 'Details & Compliance' },
     { id: 'attachments', label: `Attachments (${attachments.length})` },
-    { id: 'loads', label: `Loads (${carrierLoads.length})` },
     { id: 'match', label: 'Truck / Load Match' },
   ]
 
@@ -338,6 +342,17 @@ export function CarrierProfilePage() {
     0,
   )
 
+  const loadsByDateMap = new Map<string, number>()
+  for (const l of nonCancelledLoads) {
+    const label = l.pickup || 'Unscheduled'
+    const pay = Number(l.cost || 0) + Number(l.extra || 0)
+    loadsByDateMap.set(label, (loadsByDateMap.get(label) ?? 0) + pay)
+  }
+  const bookedChartPoints = Array.from(loadsByDateMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-12)
+  const maxBookedPay = Math.max(1, ...bookedChartPoints.map(([, val]) => val))
+
   const carrierLoadColumns: DataTableColumn<Load>[] = [
     {
       key: 'id',
@@ -348,21 +363,12 @@ export function CarrierProfilePage() {
         </Link>
       ),
     },
+    { key: 'status', header: 'Load Status', render: (l) => <StatusTag status={l.status} /> },
     { key: 'customer', header: 'Customer', render: (l) => l.customer },
-    {
-      key: 'route',
-      header: 'Origin → Destination',
-      render: (l) => (
-        <>
-          {l.origin || '—'}
-          <br />
-          <span className="ff-muted">→ {l.destination || '—'}</span>
-        </>
-      ),
-    },
-    { key: 'pickup', header: 'Pickup Date', render: (l) => l.pickup || '—' },
-    { key: 'driver', header: 'Driver', render: (l) => l.driverName || '—' },
-    { key: 'status', header: 'Status', render: (l) => <StatusTag status={l.status} /> },
+    { key: 'equipment', header: 'Mode', render: (l) => l.equipment || '—' },
+    { key: 'pickup', header: 'Expected Ship Date', render: (l) => l.pickup || '—' },
+    { key: 'origin', header: 'Origin', render: (l) => l.origin || '—' },
+    { key: 'destination', header: 'Destination', render: (l) => l.destination || '—' },
     {
       key: 'pay',
       header: 'Carrier Pay',
@@ -425,12 +431,20 @@ export function CarrierProfilePage() {
         recordType="Transportation Profile"
         title={carrier.name}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => setActiveTab(activeTab === 'details' ? 'match' : 'details')}
-          >
-            {activeTab === 'details' ? 'Truck-Load Match' : 'Compliance Details'}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/carriers/${carrier.id}/edit`)}
+            >
+              Edit Carrier
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setActiveTab(activeTab === 'details' ? 'match' : 'details')}
+            >
+              {activeTab === 'details' ? 'Truck-Load Match' : 'Compliance Details'}
+            </Button>
+          </>
         }
         highlights={[
           { label: 'Phone', value: formatContactNumber(carrier.phone) || '—' },
@@ -448,8 +462,67 @@ export function CarrierProfilePage() {
       {error ? <Notice>{error}</Notice> : null}
       {notice ? <Notice>{notice}</Notice> : null}
 
-      <section className="ff-panel">
-        <TabBar tabs={profileTabs} activeTab={activeTab} onChange={setActiveTab} />
+      <div className="ff-record-grid">
+        {/* Left Snapshot Column */}
+        <aside className="ff-panel">
+          <CollapsibleSection title="Account Snapshot">
+            <div className="ff-detail-field full">
+              <span className="ff-detail-label">Account Name</span>
+              <strong>{carrier.name}</strong>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">TMS Type</span>
+              <span>Carrier (Ground)</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Equipment</span>
+              <span>{carrier.equipment || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Phone</span>
+              <span>{formatContactNumber(carrier.phone) || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Dispatch Contact</span>
+              <span>{carrier.contact || '—'}</span>
+            </div>
+            <div className="ff-detail-field full">
+              <span className="ff-detail-label">Email</span>
+              <span>{carrier.email || '—'}</span>
+            </div>
+          </CollapsibleSection>
+
+          <CollapsibleSection title="Transportation Profile Snapshot">
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Carrier Review Status</span>
+              <span>{carrier.reviewStatus || 'Pending'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">US DOT Number</span>
+              <span>{carrier.dotNumber || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">MC / MX / FF Number</span>
+              <span>{carrier.mcNumber || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Out of Service</span>
+              <span>{carrier.active === false ? 'Yes' : 'No'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Safety Rating</span>
+              <span>{carrier.safetyRating || 'Satisfactory'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Next Insurance Expiry</span>
+              <span>{carrier.expiry || '—'}</span>
+            </div>
+          </CollapsibleSection>
+        </aside>
+
+        {/* Right Tabbed Workspace */}
+        <section className="ff-panel">
+          <TabBar tabs={profileTabs} activeTab={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'details' ? (
           <div className="ff-tab-body">
@@ -616,6 +689,59 @@ export function CarrierProfilePage() {
 
         {activeTab === 'loads' ? (
           <div className="ff-tab-body">
+            <h3 style={{ margin: '0 0 12px' }}>Account Snapshot — Carrier Loads Booked</h3>
+            {bookedChartPoints.length === 0 ? (
+              <div className="ff-muted" style={{ marginBottom: 18 }}>
+                No booked carrier loads to chart yet.
+              </div>
+            ) : (
+              <svg
+                viewBox="0 0 560 185"
+                role="img"
+                aria-label="Carrier Loads Booked chart"
+                style={{ width: '100%', maxHeight: 200, marginBottom: 18 }}
+              >
+                {bookedChartPoints.map(([dateLabel, pay], idx) => {
+                  const barWidth = Math.min(54, Math.floor(460 / bookedChartPoints.length) - 10)
+                  const step = Math.floor(500 / bookedChartPoints.length)
+                  const x = 30 + idx * step
+                  const height = Math.max(8, (pay / maxBookedPay) * 115)
+                  const y = 142 - height
+                  return (
+                    <g key={dateLabel}>
+                      <rect
+                        x={x}
+                        y={y}
+                        width={Math.max(18, barWidth)}
+                        height={height}
+                        rx={3}
+                        fill="var(--ff-primary)"
+                      />
+                      <text
+                        x={x + Math.max(18, barWidth) / 2}
+                        y={y - 6}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="600"
+                        fill="currentColor"
+                      >
+                        {formatCurrency(pay)}
+                      </text>
+                      <text
+                        x={x + Math.max(18, barWidth) / 2}
+                        y={162}
+                        textAnchor="middle"
+                        fontSize="9"
+                        fill="#6c7d92"
+                      >
+                        {dateLabel}
+                      </text>
+                    </g>
+                  )
+                })}
+              </svg>
+            )}
+
             <div className="ff-metrics" style={{ marginBottom: 18 }}>
               <MetricCard label="Total loads" value={nonCancelledLoads.length} />
               <MetricCard label="Active / In transit" value={activeCount} />
@@ -626,6 +752,9 @@ export function CarrierProfilePage() {
               />
             </div>
 
+            <h3 style={{ margin: '0 0 10px' }}>
+              Carrier Loads ({carrierLoads.length})
+            </h3>
             <DataTable
               columns={carrierLoadColumns}
               data={carrierLoads}
@@ -704,6 +833,7 @@ export function CarrierProfilePage() {
           </div>
         ) : null}
       </section>
+      </div>
     </div>
   )
 }

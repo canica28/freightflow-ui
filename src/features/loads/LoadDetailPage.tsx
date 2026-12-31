@@ -322,6 +322,12 @@ export function LoadDetailPage() {
           <>
             <Button
               variant="secondary"
+              onClick={() => navigate(`/loads/${load.id}/edit`)}
+            >
+              Edit
+            </Button>
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={() => void handleClone()}
             >

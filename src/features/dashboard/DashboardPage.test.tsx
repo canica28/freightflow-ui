@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from './index'
 import * as dashboardApi from './dashboardApi'
@@ -8,10 +9,12 @@ vi.mock('./dashboardApi')
 describe('DashboardPage', () => {
   it('shows empty state with zero metrics when API returns no loads', async () => {
     vi.mocked(dashboardApi.listDashboardLoads).mockResolvedValueOnce([])
-    vi.mocked(dashboardApi.listDashboardCustomers).mockResolvedValueOnce([])
-    vi.mocked(dashboardApi.listDashboardCarriers).mockResolvedValueOnce([])
 
-    render(<DashboardPage />)
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    )
 
     expect(
       await screen.findByText('No loads yet. Click "+ New load" to create one.'),
@@ -46,10 +49,12 @@ describe('DashboardPage', () => {
         pod: false,
       },
     ])
-    vi.mocked(dashboardApi.listDashboardCustomers).mockResolvedValueOnce([])
-    vi.mocked(dashboardApi.listDashboardCarriers).mockResolvedValueOnce([])
 
-    render(<DashboardPage />)
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    )
 
     expect(await screen.findByText('Real Customer')).toBeInTheDocument()
     expect(screen.getByText('Real Carrier')).toBeInTheDocument()

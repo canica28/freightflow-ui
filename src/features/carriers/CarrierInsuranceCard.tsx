@@ -27,7 +27,9 @@ export function CarrierInsuranceCard({
     <div className="ff-insurance-card">
       <div className="ff-insurance-head">
         <div className="ff-insurance-title">
-          <span aria-hidden="true">🛡</span>
+          <span className="ff-brand-badge" style={{ width: 22, height: 22, fontSize: 10 }} aria-hidden="true">
+            IN
+          </span>
           <span>Carrier Insurance</span>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 }}>

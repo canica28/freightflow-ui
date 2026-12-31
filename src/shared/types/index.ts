@@ -13,9 +13,49 @@ export const LOAD_STATUSES = [
 
 export type LoadStatus = (typeof LOAD_STATUSES)[number]
 
-export const EQUIPMENT_TYPES = ['Dry Van', 'Reefer', 'Flatbed', 'Other'] as const
+export const EQUIPMENT_TYPES = [
+  'Dry Van',
+  'Reefer',
+  'Flatbed',
+  'Step deck',
+  'Double drop',
+  'RGN / Lowboy',
+  'Straight truck',
+  'Cargo van',
+  'Curtain side',
+  'Conestoga',
+  'Tanker',
+  'Container / Chassis',
+  'Power only',
+  'Other',
+] as const
 
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number]
+
+export const FREIGHT_MODES = [
+  { value: 'FTL', label: 'FTL', desc: 'Full truckload' },
+  { value: 'LTL', label: 'LTL', desc: 'Less than truckload' },
+  { value: 'Partial', label: 'Partial', desc: 'Partial truckload' },
+  { value: 'Intermodal', label: 'Intermodal', desc: 'Rail / container' },
+] as const
+
+export const TRAILER_SIZES = [
+  'Not specified',
+  '53 ft',
+  '48 ft',
+  '40 ft',
+  '26 ft',
+  '20 ft',
+  'Other',
+] as const
+
+export const SERVICE_LEVELS = [
+  'Standard',
+  'Expedited',
+  'Dedicated',
+  'Team service',
+  'Guaranteed',
+] as const
 
 export const SCHEDULE_TIME_TYPES = [
   'At',
@@ -78,7 +118,7 @@ export interface Carrier {
   contact?: string
   email?: string
   phone?: string
-  equipment?: EquipmentType
+  equipment?: string
   expiry?: string
   active?: boolean
   dotNumber?: string | null
@@ -131,6 +171,12 @@ export interface Load {
   pod: boolean
   specialInstructions?: string | null
   postingDescription?: string | null
+  freightMode?: string | null
+  trailerSize?: string | null
+  serviceLevel?: string | null
+  temperature?: number | null
+  tempUnit?: string | null
+  reeferType?: string | null
 }
 
 export type Shipment = Load

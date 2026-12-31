@@ -1,12 +1,12 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, buildApiUrl } from '../../shared/api'
-import type { Carrier, CarrierInsurance, EquipmentType, Load } from '../../shared/types'
+import type { Carrier, CarrierInsurance, Load } from '../../shared/types'
 
 export interface CarrierPayload {
   name: string
   contact: string
   email: string
   phone: string
-  equipment: EquipmentType
+  equipment?: string | null
   expiry: string | null
   active: boolean
   dotNumber?: string | null

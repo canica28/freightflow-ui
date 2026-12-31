@@ -18,6 +18,10 @@ export function listCustomers(query?: string) {
   return apiGet<Customer[]>(path)
 }
 
+export function getCustomer(id: string) {
+  return apiGet<Customer>(`/api/customers/${encodeURIComponent(id)}`)
+}
+
 export function createCustomer(payload: CustomerPayload) {
   return apiPost<Customer>('/api/customers', payload)
 }

@@ -93,14 +93,15 @@ describe('CarrierProfilePage', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Mansur Trucking, Inc.' })).toBeInTheDocument()
-    expect(screen.getByText('208105')).toBeInTheDocument()
-    expect(screen.getByText('MC170846')).toBeInTheDocument()
+    expect(screen.getAllByText('208105').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('MC170846').length).toBeGreaterThanOrEqual(1)
+
+    // Loads tab is shown by default with chart & related loads table
+    expect(screen.getByLabelText('Carrier Loads Booked chart')).toBeInTheDocument()
+    expect(screen.getByText('LD-10010')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Attachments (1)' }))
     expect(screen.getByText('COI-2026.pdf')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Loads (1)' }))
-    expect(screen.getByText('LD-10010')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Truck / Load Match' }))
     fireEvent.click(screen.getByRole('button', { name: 'Match Available Loads' }))

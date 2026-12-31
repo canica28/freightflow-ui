@@ -1,19 +1,46 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useTheme } from '../app/theme/useTheme'
+
+interface NavMenuLink {
+  to: string
+  label: string
+}
 
 interface NavItem {
   to: string
   label: string
   end?: boolean
+  menu?: NavMenuLink[]
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', end: true },
-  { to: '/customers', label: 'Accounts' },
-  { to: '/carriers', label: 'Carriers' },
-  { to: '/loads', label: 'Loads' },
+  {
+    to: '/customers',
+    label: 'Accounts',
+    menu: [
+      { to: '/customers/new', label: '+ New Account' },
+      { to: '/customers', label: 'View All Accounts' },
+    ],
+  },
+  {
+    to: '/carriers',
+    label: 'Carriers',
+    menu: [
+      { to: '/carriers/new', label: '+ New Carrier' },
+      { to: '/carriers', label: 'View All Carriers' },
+    ],
+  },
+  {
+    to: '/loads',
+    label: 'Loads',
+    menu: [
+      { to: '/loads/new', label: '+ New Load' },
+      { to: '/loads', label: 'View All Loads' },
+    ],
+  },
   { to: '/customer-quotes', label: 'Customer Quotes' },
   { to: '/carrier-quotes', label: 'Carrier Quotes' },
   { to: '/billings', label: 'Billings' },
@@ -26,6 +53,20 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [globalQuery, setGlobalQuery] = useState('')
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false)
+  const navRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenMenu(null)
+        setQuickCreateOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [])
 
   function handleGlobalSearch(e: FormEvent) {
     e.preventDefault()
@@ -34,7 +75,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
   }
 
   return (
-    <div className="ff-shell">
+    <div className="ff-shell" ref={navRef}>
       <header className="ff-topbar">
         <Link to="/" className="ff-topbar-brand">
           <span className="ff-brand-badge">FF</span>
@@ -53,6 +94,49 @@ export function AppLayout({ children }: { children?: ReactNode }) {
         </form>
 
         <div className="ff-topbar-actions">
+          <div className="ff-nav-item">
+            <button
+              type="button"
+              className="ff-btn-primary"
+              style={{ padding: '7px 12px', fontSize: 12 }}
+              aria-expanded={quickCreateOpen}
+              onClick={() => {
+                setQuickCreateOpen((prev) => !prev)
+                setOpenMenu(null)
+              }}
+            >
+              + New ▾
+            </button>
+            {quickCreateOpen ? (
+              <div className="ff-dropdown-menu right" role="menu">
+                <Link
+                  to="/loads/new"
+                  className="ff-dropdown-item"
+                  role="menuitem"
+                  onClick={() => setQuickCreateOpen(false)}
+                >
+                  + New Load
+                </Link>
+                <Link
+                  to="/customers/new"
+                  className="ff-dropdown-item"
+                  role="menuitem"
+                  onClick={() => setQuickCreateOpen(false)}
+                >
+                  + New Account
+                </Link>
+                <Link
+                  to="/carriers/new"
+                  className="ff-dropdown-item"
+                  role="menuitem"
+                  onClick={() => setQuickCreateOpen(false)}
+                >
+                  + New Carrier
+                </Link>
+              </div>
+            ) : null}
+          </div>
+
           <button
             type="button"
             className="ff-btn-secondary"
@@ -68,16 +152,56 @@ export function AppLayout({ children }: { children?: ReactNode }) {
       <nav className="ff-appnav" aria-label="Main navigation">
         <span className="ff-appnav-title">Transportation</span>
         {NAV_ITEMS.map((item) => (
-          <NavLink
+          <div
             key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              isActive ? 'ff-appnav-link active' : 'ff-appnav-link'
-            }
+            className="ff-nav-item"
+            onMouseEnter={() => {
+              if (item.menu) setOpenMenu(item.to)
+            }}
+            onMouseLeave={() => {
+              if (openMenu === item.to) setOpenMenu(null)
+            }}
           >
-            {item.label}
-          </NavLink>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                isActive ? 'ff-appnav-link active' : 'ff-appnav-link'
+              }
+            >
+              {item.label}
+            </NavLink>
+            {item.menu ? (
+              <>
+                <button
+                  type="button"
+                  className="ff-nav-caret"
+                  aria-label={`${item.label} menu`}
+                  aria-expanded={openMenu === item.to}
+                  onClick={() =>
+                    setOpenMenu((prev) => (prev === item.to ? null : item.to))
+                  }
+                >
+                  ▾
+                </button>
+                {openMenu === item.to ? (
+                  <div className="ff-dropdown-menu" role="menu">
+                    {item.menu.map((sub) => (
+                      <Link
+                        key={sub.to}
+                        to={sub.to}
+                        className="ff-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setOpenMenu(null)}
+                      >
+                        {sub.label}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+          </div>
         ))}
       </nav>
 

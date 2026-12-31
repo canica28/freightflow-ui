@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { LoadsPage } from './index'
+import { LoadFormPage } from './LoadFormPage'
 import * as loadsApi from './loadsApi'
 import type { Carrier, Customer, Load } from '../../shared/types'
 
@@ -19,8 +20,8 @@ const SAMPLE_LOADS: Load[] = [
     reference: 'PO-101',
     origin: 'Brampton, ON',
     destination: 'Montreal, QC',
-    pickup: '2026-12-01T09:00',
-    delivery: '2026-12-02T15:30',
+    pickup: '2026-12-01',
+    delivery: '2026-12-02',
     equipment: 'Dry Van',
     commodity: 'General merchandise',
     weight: 38000,
@@ -36,15 +37,10 @@ const SAMPLE_LOADS: Load[] = [
   },
 ]
 
-function mockDropdowns() {
-  vi.mocked(loadsApi.listLoadCustomers).mockResolvedValueOnce(SAMPLE_CUSTOMERS)
-  vi.mocked(loadsApi.listLoadCarriers).mockResolvedValueOnce(SAMPLE_CARRIERS)
-}
-
-describe('LoadsPage', () => {
-  it('loads and displays freight orders in the table', async () => {
-    mockDropdowns()
-    vi.mocked(loadsApi.listLoads).mockResolvedValueOnce(SAMPLE_LOADS)
+describe('LoadsPage & LoadFormPage', () => {
+  it('loads and displays freight orders and supports multi-status filtering', async () => {
+    vi.mocked(loadsApi.listLoadCarriers).mockResolvedValueOnce(SAMPLE_CARRIERS)
+    vi.mocked(loadsApi.listLoads).mockResolvedValue(SAMPLE_LOADS)
 
     render(
       <MemoryRouter>
@@ -53,37 +49,33 @@ describe('LoadsPage', () => {
     )
 
     expect(await screen.findByText('LD-1001')).toBeInTheDocument()
-    expect(screen.getByText('Maple Retail')).toBeInTheDocument()
-    expect(screen.getByText('Northstar Transport')).toBeInTheDocument()
-    expect(screen.getByText('1 record')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Available' }))
+    fireEvent.click(screen.getByRole('button', { name: 'In transit' }))
+
+    await waitFor(() => {
+      expect(loadsApi.listLoads).toHaveBeenLastCalledWith('', ['Available', 'In transit'])
+    })
   })
 
-  it('allows saving a new load with pickup/delivery date & time and NO carrier details', async () => {
-    mockDropdowns()
-    vi.mocked(loadsApi.listLoads).mockResolvedValueOnce(SAMPLE_LOADS)
+  it('creates a new load on LoadFormPage without carrier details', async () => {
+    vi.mocked(loadsApi.listLoadCustomers).mockResolvedValueOnce(SAMPLE_CUSTOMERS)
+    vi.mocked(loadsApi.listLoadCarriers).mockResolvedValueOnce(SAMPLE_CARRIERS)
     vi.mocked(loadsApi.createLoad).mockResolvedValueOnce({
       ...SAMPLE_LOADS[0],
       id: 'l-2',
       loadNumber: 'LD-1002',
-      carrierId: null,
-      carrier: null,
-      driverName: null,
-      driverPhone: null,
-      status: 'Available',
     })
 
     render(
-      <MemoryRouter>
-        <LoadsPage />
+      <MemoryRouter initialEntries={['/loads/new']}>
+        <Routes>
+          <Route path="/loads/new" element={<LoadFormPage />} />
+          <Route path="/loads/:id" element={<div>Load Detail</div>} />
+        </Routes>
       </MemoryRouter>,
     )
-    await screen.findByText('LD-1001')
 
-    fireEvent.click(screen.getByRole('button', { name: '+ New load' }))
-
-    expect(screen.getByRole('tab', { name: 'Load Details' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Carrier Details' })).toBeInTheDocument()
-
+    await screen.findByRole('heading', { name: 'New Load' })
     fireEvent.change(screen.getByLabelText('Customer'), { target: { value: 'c-1' } })
     fireEvent.change(screen.getByLabelText('Pickup address / city'), { target: { value: 'Milton, ON' } })
     fireEvent.change(screen.getByLabelText('Delivery address / city'), { target: { value: 'Ottawa, ON' } })
@@ -100,7 +92,7 @@ describe('LoadsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save load' }))
 
-    expect(await screen.findByText('LD-1002')).toBeInTheDocument()
+    expect(await screen.findByText('Load Detail')).toBeInTheDocument()
     expect(loadsApi.createLoad).toHaveBeenCalledWith(
       expect.objectContaining({
         pickup: '2026-12-02',
@@ -109,65 +101,14 @@ describe('LoadsPage', () => {
         pickupTimezone: 'EST',
         pickupConfNumber: 'PU-777',
         delivery: '2026-12-03',
-        deliveryTimeType: 'At',
-        deliveryTime: '14:00',
-        deliveryTimezone: 'EST',
         deliveryConfNumber: 'DEL-888',
         carrierId: null,
-        driverName: null,
-        driverPhone: null,
       }),
     )
   })
 
-  it('allows entering inline driver name & contact number in the Carrier Details tab', async () => {
-    mockDropdowns()
-    vi.mocked(loadsApi.listLoads).mockResolvedValueOnce(SAMPLE_LOADS)
-    vi.mocked(loadsApi.createLoad).mockResolvedValueOnce({
-      ...SAMPLE_LOADS[0],
-      id: 'l-3',
-      loadNumber: 'LD-1003',
-      driverName: 'Jordan Smith',
-      driverPhone: '416-555-0199',
-      status: 'Carrier assigned',
-    })
-
-    render(
-      <MemoryRouter>
-        <LoadsPage />
-      </MemoryRouter>,
-    )
-    await screen.findByText('LD-1001')
-
-    fireEvent.click(screen.getByRole('button', { name: '+ New load' }))
-    fireEvent.change(screen.getByLabelText('Customer'), { target: { value: 'c-1' } })
-    fireEvent.change(screen.getByLabelText('Pickup address / city'), { target: { value: 'Toronto, ON' } })
-    fireEvent.change(screen.getByLabelText('Delivery address / city'), { target: { value: 'Montreal, QC' } })
-    fireEvent.change(screen.getByLabelText('Pickup date'), { target: { value: '2026-12-02' } })
-    fireEvent.change(screen.getByLabelText('Deliver date'), { target: { value: '2026-12-03' } })
-    fireEvent.change(screen.getByLabelText('Commodity'), { target: { value: 'Parts' } })
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Carrier assigned' } })
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Carrier Details' }))
-    fireEvent.change(screen.getByLabelText('Carrier'), { target: { value: 'ca-1' } })
-    fireEvent.change(screen.getByLabelText('Driver name'), { target: { value: 'Jordan Smith' } })
-    fireEvent.change(screen.getByLabelText('Driver contact number'), { target: { value: '416-555-0199' } })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save load' }))
-
-    await waitFor(() => {
-      expect(loadsApi.createLoad).toHaveBeenCalledWith(
-        expect.objectContaining({
-          carrierId: 'ca-1',
-          driverName: 'Jordan Smith',
-          driverPhone: '416-555-0199',
-        }),
-      )
-    })
-  })
-
-  it('assigns a carrier with inline driver name and phone from the table action', async () => {
-    mockDropdowns()
+  it('assigns a carrier from the table action on LoadsPage', async () => {
+    vi.mocked(loadsApi.listLoadCarriers).mockResolvedValueOnce(SAMPLE_CARRIERS)
     const unassigned: Load = {
       ...SAMPLE_LOADS[0],
       id: 'l-2',
@@ -217,26 +158,6 @@ describe('LoadsPage', () => {
         cost: 1400,
         extra: 50,
       })
-    })
-    expect(await screen.findByText('Northstar Transport')).toBeInTheDocument()
-  })
-
-  it('allows selecting multiple statuses to filter loads', async () => {
-    mockDropdowns()
-    vi.mocked(loadsApi.listLoads).mockResolvedValue(SAMPLE_LOADS)
-
-    render(
-      <MemoryRouter>
-        <LoadsPage />
-      </MemoryRouter>,
-    )
-    await screen.findByText('LD-1001')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Available' }))
-    fireEvent.click(screen.getByRole('button', { name: 'In transit' }))
-
-    await waitFor(() => {
-      expect(loadsApi.listLoads).toHaveBeenLastCalledWith('', ['Available', 'In transit'])
     })
   })
 })

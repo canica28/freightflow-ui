@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../shared/api'
 import {
+  Button,
   CheckboxField,
   CollapsibleSection,
   DataTable,
@@ -41,6 +42,7 @@ const BAR_COLORS = ['#00a1e0', '#014486', '#25b8a6', '#5a67d8']
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [analytics, setAnalytics] = useState<CustomerAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -194,6 +196,14 @@ export function CustomerDetailPage() {
         icon="AC"
         recordType="Account"
         title={customer.name}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => navigate(`/customers/${customer.id}/edit`)}
+          >
+            Edit Account
+          </Button>
+        }
         highlights={[
           { label: 'Phone', value: formatContactNumber(customer.phone) || '—' },
           { label: 'Website', value: customer.website || '—' },

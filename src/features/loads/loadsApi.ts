@@ -39,6 +39,12 @@ export interface LoadPayload {
   pod: boolean
   specialInstructions?: string | null
   postingDescription?: string | null
+  freightMode?: string | null
+  trailerSize?: string | null
+  serviceLevel?: string | null
+  temperature?: number | null
+  tempUnit?: string | null
+  reeferType?: string | null
 }
 
 export interface LoadDocumentSummary {

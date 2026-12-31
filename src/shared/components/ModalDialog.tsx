@@ -5,6 +5,7 @@ export interface ModalDialogProps {
   open: boolean
   title: string
   subtitle?: string
+  closeOnBackdrop?: boolean
   onClose: () => void
   children: ReactNode
 }
@@ -13,6 +14,7 @@ export function ModalDialog({
   open,
   title,
   subtitle,
+  closeOnBackdrop = false,
   onClose,
   children,
 }: ModalDialogProps) {
@@ -34,7 +36,7 @@ export function ModalDialog({
       aria-modal="true"
       aria-label={title}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (closeOnBackdrop && e.target === e.currentTarget) onClose()
       }}
     >
       <div className="ff-modal">

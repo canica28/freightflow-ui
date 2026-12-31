@@ -216,7 +216,69 @@ button {
   display: flex;
   align-items: center;
   gap: 4px;
-  overflow-x: auto;
+  overflow: visible;
+  flex-wrap: wrap;
+}
+
+.ff-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ff-nav-caret {
+  background: none;
+  border: 0;
+  color: var(--ff-text-muted);
+  padding: 11px 6px 11px 2px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.ff-nav-caret:hover {
+  color: var(--ff-primary);
+}
+
+.ff-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 190px;
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius-md);
+  box-shadow: 0 8px 24px rgba(16, 32, 56, 0.14);
+  padding: 6px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ff-dropdown-menu.right {
+  left: auto;
+  right: 0;
+}
+
+.ff-dropdown-item {
+  display: block;
+  text-decoration: none;
+  color: var(--ff-text);
+  padding: 8px 10px;
+  border-radius: var(--ff-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ff-dropdown-item:hover {
+  background: var(--ff-row-hover);
+  color: var(--ff-primary);
+}
+
+.ff-form-page {
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 .ff-appnav-title {
@@ -249,7 +311,7 @@ button {
   background: var(--ff-row-hover);
   color: var(--ff-primary);
   border-top-color: var(--ff-primary);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ff-main {
@@ -291,9 +353,9 @@ button {
   width: 38px;
   height: 38px;
   border-radius: 6px;
-  background: #f2a93b;
-  color: #ffffff;
-  font-weight: 800;
+  background: var(--ff-primary);
+  color: var(--ff-primary-text);
+  font-weight: 700;
   font-size: 14px;
   display: inline-flex;
   align-items: center;
@@ -374,13 +436,13 @@ button {
 }
 
 .ff-chevron-step.done {
-  background: #2e844a;
+  background: var(--ff-good);
   color: #ffffff;
 }
 
 .ff-chevron-step.current {
-  background: #014486;
-  color: #ffffff;
+  background: var(--ff-primary);
+  color: var(--ff-primary-text);
 }
 
 .ff-record-grid {
@@ -440,7 +502,7 @@ button {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ff-text);
   text-align: left;
 }
@@ -504,7 +566,7 @@ button {
 
 .ff-link {
   color: var(--ff-primary);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ff-good {
@@ -903,10 +965,55 @@ button {
   font-size: 23px;
 }
 
+/* Freight Mode Choice Cards */
+.ff-mode-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ff-mode-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 8px;
+  border-radius: var(--ff-radius-md);
+  border: 1px solid var(--ff-border);
+  background: var(--ff-surface-subtle);
+  color: var(--ff-text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.ff-mode-choice.selected {
+  border-color: var(--ff-primary);
+  background: var(--ff-surface-muted);
+  color: var(--ff-primary);
+  box-shadow: 0 0 0 1px var(--ff-primary);
+}
+
+.ff-mode-choice strong {
+  font-size: 14px;
+}
+
+.ff-mode-choice span {
+  font-size: 11px;
+  color: var(--ff-text-muted);
+}
+
+@media (max-width: 720px) {
+  .ff-mode-choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 /* Carrier Insurance Card */
 .ff-insurance-card {
   border: 1px solid var(--ff-border);
-  border-top: 3px solid #9d783d;
+  border-top: 3px solid var(--ff-primary);
   border-radius: var(--ff-radius-lg);
   background: var(--ff-surface);
   overflow: hidden;
@@ -914,7 +1021,7 @@ button {
 }
 
 .ff-insurance-head {
-  background: #f5efe3;
+  background: var(--ff-surface-muted);
   padding: 10px 16px;
   display: flex;
   justify-content: space-between;
@@ -923,16 +1030,13 @@ button {
   border-bottom: 1px solid var(--ff-border);
 }
 
-[data-theme='dark'] .ff-insurance-head {
-  background: #272219;
-}
-
 .ff-insurance-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 14px;
+  color: var(--ff-text);
 }
 
 .ff-insurance-body {
@@ -944,10 +1048,10 @@ button {
   grid-template-columns: 90px 1fr 1fr;
   gap: 12px;
   font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.4px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
   text-transform: uppercase;
-  color: var(--ff-text-muted);
+  color: var(--ff-text-table-head);
   padding-bottom: 8px;
 }
 
@@ -956,7 +1060,7 @@ button {
   grid-template-columns: 90px 1fr;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px dashed var(--ff-border);
+  border-top: 1px solid var(--ff-border-subtle);
 }
 
 .ff-insurance-row:first-of-type {
@@ -964,8 +1068,9 @@ button {
 }
 
 .ff-insurance-cov-label {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 13px;
+  color: var(--ff-text);
   padding-top: 9px;
 }
 
@@ -994,8 +1099,8 @@ button {
   border: 1px solid var(--ff-border-input);
   border-right: 0;
   border-radius: var(--ff-radius-input) 0 0 var(--ff-radius-input);
-  color: #8c6b32;
-  font-weight: 700;
+  color: var(--ff-primary);
+  font-weight: 600;
 }
 
 .ff-input-prefix-wrap .ff-input {
@@ -1019,7 +1124,7 @@ button {
 
 .ff-schedule-label {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ff-text-label);
 }
 
@@ -1059,10 +1164,10 @@ button {
 }
 
 .ff-risk-pill {
-  background: #0176d3;
-  color: #ffffff;
+  background: var(--ff-primary);
+  color: var(--ff-primary-text);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
   white-space: nowrap;
@@ -1076,20 +1181,20 @@ button {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffffff;
 }
 
 .ff-risk-ok {
-  background: #2e844a;
+  background: var(--ff-good);
 }
 
 .ff-risk-warn {
-  background: #dd7a01;
+  background: var(--ff-tag-available-text);
 }
 
 .ff-risk-bad {
-  background: #ba0517;
+  background: var(--ff-bad);
 }
 
 @media (max-width: 800px) {
