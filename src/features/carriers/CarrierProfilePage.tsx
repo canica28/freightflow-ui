@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '../../shared/api'
 import {
@@ -9,6 +9,7 @@ import {
   FormActions,
   FormGrid,
   FormSection,
+  MetricCard,
   Notice,
   RecordHeader,
   SelectInput,
@@ -21,19 +22,38 @@ import type { DataTableColumn, SelectOption, TabItem } from '../../shared/compon
 import { EQUIPMENT_TYPES } from '../../shared/types'
 import type { Carrier, Load } from '../../shared/types'
 import { formatContactNumber, formatCurrency } from '../../shared/utils'
+import { CarrierInsuranceCard } from './CarrierInsuranceCard'
+import { toInsuranceForm, toInsurancePayload } from './carrierInsuranceUtils'
+import type { CarrierInsuranceForm } from './carrierInsuranceUtils'
 import {
   assignCarrierToMatchedLoad,
+  deleteCarrierAttachment,
   getCarrier,
+  getCarrierAttachmentUrl,
+  listCarrierAttachments,
+  listCarrierLoads,
   matchTruckToLoads,
   updateCarrierCompliance,
+  uploadCarrierAttachment,
 } from './carriersApi'
+import type { CarrierAttachment } from './carriersApi'
 
-type ProfileTab = 'details' | 'match'
+type ProfileTab = 'details' | 'attachments' | 'loads' | 'match'
 
-const PROFILE_TABS: TabItem<ProfileTab>[] = [
-  { id: 'details', label: 'Details & Compliance' },
-  { id: 'match', label: 'Truck / Load Match' },
+const ATTACHMENT_TYPE_OPTIONS: SelectOption[] = [
+  { value: 'Contract', label: 'Contract' },
+  { value: 'Carrier Packet', label: 'Carrier Packet' },
+  { value: 'Certificate of Insurance', label: 'Certificate of Insurance' },
+  { value: 'W-9 / Tax', label: 'W-9 / Tax' },
+  { value: 'Authority', label: 'Authority' },
+  { value: 'Other', label: 'Other' },
 ]
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
 
 const RISK_OPTIONS: SelectOption[] = [
   { value: 'Acceptable', label: 'Acceptable' },
@@ -68,6 +88,10 @@ function riskVisual(value?: string) {
 export function CarrierProfilePage() {
   const { id } = useParams<{ id: string }>()
   const [carrier, setCarrier] = useState<Carrier | null>(null)
+  const [carrierLoads, setCarrierLoads] = useState<Load[]>([])
+  const [attachments, setAttachments] = useState<CarrierAttachment[]>([])
+  const [uploadType, setUploadType] = useState('Certificate of Insurance')
+  const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -87,6 +111,9 @@ export function CarrierProfilePage() {
     monitorCarrier: true,
     reviewComments: '',
   })
+  const [insuranceForm, setInsuranceForm] = useState<CarrierInsuranceForm>(() =>
+    toInsuranceForm(null),
+  )
   const [saving, setSaving] = useState(false)
 
   const [matchForm, setMatchForm] = useState({
@@ -103,10 +130,16 @@ export function CarrierProfilePage() {
   useEffect(() => {
     if (!id) return
     let cancelled = false
-    getCarrier(id)
-      .then((data) => {
+    Promise.all([
+      getCarrier(id),
+      listCarrierLoads(id).catch(() => []),
+      listCarrierAttachments(id).catch(() => []),
+    ])
+      .then(([data, loadsData, attData]) => {
         if (cancelled) return
         setCarrier(data)
+        setCarrierLoads(loadsData)
+        setAttachments(attData)
         setCompliance({
           dotNumber: data.dotNumber ?? '',
           mcNumber: data.mcNumber ?? '',
@@ -121,6 +154,7 @@ export function CarrierProfilePage() {
           monitorCarrier: data.monitorCarrier ?? true,
           reviewComments: data.reviewComments ?? '',
         })
+        setInsuranceForm(toInsuranceForm(data.insurance))
         setMatchForm((f) => ({ ...f, equipment: data.equipment ?? '' }))
         setError(null)
       })
@@ -148,6 +182,7 @@ export function CarrierProfilePage() {
         dotNumber: compliance.dotNumber.trim() || null,
         mcNumber: compliance.mcNumber.trim() || null,
         reviewComments: compliance.reviewComments.trim() || null,
+        insurance: toInsurancePayload(insuranceForm),
       })
       setCarrier(updated)
       setNotice('Carrier compliance profile saved.')
@@ -178,11 +213,39 @@ export function CarrierProfilePage() {
     if (!carrier) return
     setError(null)
     try {
-      await assignCarrierToMatchedLoad(load.id, carrier.id)
+      const assigned = await assignCarrierToMatchedLoad(load.id, carrier.id)
       setMatches((prev) => prev.filter((m) => m.id !== load.id))
+      setCarrierLoads((prev) => [assigned, ...prev])
       setNotice(`Assigned ${carrier.name} to load ${load.loadNumber || load.id}.`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to assign load.')
+    }
+  }
+
+  async function handleUploadAttachment(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file || !carrier) return
+    setUploading(true)
+    setError(null)
+    try {
+      const created = await uploadCarrierAttachment(carrier.id, uploadType, file)
+      setAttachments((prev) => [created, ...prev])
+      setNotice(`Uploaded "${created.fileName}".`)
+      e.target.value = ''
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload attachment.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handleDeleteAttachment(attachmentId: string) {
+    if (!carrier) return
+    try {
+      await deleteCarrierAttachment(carrier.id, attachmentId)
+      setAttachments((prev) => prev.filter((a) => a.id !== attachmentId))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete attachment.')
     }
   }
 
@@ -214,6 +277,107 @@ export function CarrierProfilePage() {
     { label: 'Safety Risk', value: compliance.safetyRisk },
     { label: 'Operation Risk', value: compliance.operationRisk },
     { label: 'Company Risk', value: compliance.companyRisk },
+  ]
+
+  const profileTabs: TabItem<ProfileTab>[] = [
+    { id: 'details', label: 'Details & Compliance' },
+    { id: 'attachments', label: `Attachments (${attachments.length})` },
+    { id: 'loads', label: `Loads (${carrierLoads.length})` },
+    { id: 'match', label: 'Truck / Load Match' },
+  ]
+
+  const attachmentColumns: DataTableColumn<CarrierAttachment>[] = [
+    {
+      key: 'fileName',
+      header: 'Attachment',
+      render: (a) => (
+        <a
+          href={getCarrierAttachmentUrl(carrier.id, a.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ff-link"
+          style={{ textDecoration: 'none' }}
+        >
+          {a.fileName}
+        </a>
+      ),
+    },
+    { key: 'size', header: 'Size', render: (a) => formatFileSize(a.fileSize) },
+    {
+      key: 'type',
+      header: 'Attachment type',
+      render: (a) => <StatusTag status={a.attachmentType} />,
+    },
+    {
+      key: 'created',
+      header: 'Created',
+      render: (a) => new Date(a.uploadedAt).toLocaleString(),
+    },
+    { key: 'by', header: 'By', render: (a) => a.uploadedBy || 'Admin' },
+    {
+      key: 'delete',
+      header: 'Actions',
+      render: (a) => (
+        <button
+          type="button"
+          className="ff-btn-danger"
+          style={{ padding: '4px 9px', fontSize: 12 }}
+          onClick={() => void handleDeleteAttachment(a.id)}
+        >
+          Delete
+        </button>
+      ),
+    },
+  ]
+
+  const nonCancelledLoads = carrierLoads.filter((l) => l.status !== 'Cancelled')
+  const deliveredCount = nonCancelledLoads.filter((l) => l.status === 'Delivered').length
+  const activeCount = nonCancelledLoads.length - deliveredCount
+  const totalCarrierPay = nonCancelledLoads.reduce(
+    (sum, l) => sum + Number(l.cost || 0) + Number(l.extra || 0),
+    0,
+  )
+
+  const carrierLoadColumns: DataTableColumn<Load>[] = [
+    {
+      key: 'id',
+      header: 'Load Number',
+      render: (l) => (
+        <Link to={`/loads/${l.id}`} className="ff-link" style={{ textDecoration: 'none' }}>
+          {l.loadNumber || l.id}
+        </Link>
+      ),
+    },
+    { key: 'customer', header: 'Customer', render: (l) => l.customer },
+    {
+      key: 'route',
+      header: 'Origin → Destination',
+      render: (l) => (
+        <>
+          {l.origin || '—'}
+          <br />
+          <span className="ff-muted">→ {l.destination || '—'}</span>
+        </>
+      ),
+    },
+    { key: 'pickup', header: 'Pickup Date', render: (l) => l.pickup || '—' },
+    { key: 'driver', header: 'Driver', render: (l) => l.driverName || '—' },
+    { key: 'status', header: 'Status', render: (l) => <StatusTag status={l.status} /> },
+    {
+      key: 'pay',
+      header: 'Carrier Pay',
+      render: (l) => formatCurrency(Number(l.cost || 0) + Number(l.extra || 0)),
+    },
+    {
+      key: 'pod',
+      header: 'POD',
+      render: (l) =>
+        l.pod ? (
+          <span className="ff-good">Received</span>
+        ) : (
+          <span className="ff-muted">Pending</span>
+        ),
+    },
   ]
 
   const matchColumns: DataTableColumn<Load>[] = [
@@ -285,7 +449,7 @@ export function CarrierProfilePage() {
       {notice ? <Notice>{notice}</Notice> : null}
 
       <section className="ff-panel">
-        <TabBar tabs={PROFILE_TABS} activeTab={activeTab} onChange={setActiveTab} />
+        <TabBar tabs={profileTabs} activeTab={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'details' ? (
           <div className="ff-tab-body">
@@ -406,11 +570,68 @@ export function CarrierProfilePage() {
                 />
               </FormGrid>
 
+              <CarrierInsuranceCard
+                value={insuranceForm}
+                onChange={setInsuranceForm}
+              />
+
               <FormActions
                 submitLabel={saving ? 'Saving…' : 'Save Compliance Profile'}
                 submitting={saving}
               />
             </form>
+          </div>
+        ) : null}
+
+        {activeTab === 'attachments' ? (
+          <div className="ff-tab-body">
+            <FormGrid>
+              <SelectInput
+                label="Attachment type"
+                options={ATTACHMENT_TYPE_OPTIONS}
+                value={uploadType}
+                onChange={(e) => setUploadType(e.target.value)}
+              />
+              <label className="ff-field">
+                <span>+ Add Attachment (PDF / image, max 10 MB)</span>
+                <input
+                  type="file"
+                  className="ff-input"
+                  disabled={uploading}
+                  onChange={(e) => void handleUploadAttachment(e)}
+                />
+              </label>
+            </FormGrid>
+
+            <div style={{ marginTop: 18 }}>
+              <DataTable
+                columns={attachmentColumns}
+                data={attachments}
+                getRowKey={(a) => a.id}
+                emptyMessage="No attachments uploaded for this carrier yet."
+              />
+            </div>
+          </div>
+        ) : null}
+
+        {activeTab === 'loads' ? (
+          <div className="ff-tab-body">
+            <div className="ff-metrics" style={{ marginBottom: 18 }}>
+              <MetricCard label="Total loads" value={nonCancelledLoads.length} />
+              <MetricCard label="Active / In transit" value={activeCount} />
+              <MetricCard label="Delivered" value={deliveredCount} />
+              <MetricCard
+                label="Total carrier pay"
+                value={formatCurrency(totalCarrierPay)}
+              />
+            </div>
+
+            <DataTable
+              columns={carrierLoadColumns}
+              data={carrierLoads}
+              getRowKey={(l) => l.id}
+              emptyMessage="No loads have been assigned to this carrier yet."
+            />
           </div>
         ) : null}
 

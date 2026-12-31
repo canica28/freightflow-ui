@@ -18,7 +18,7 @@ import {
 } from '../../shared/components'
 import type { DataTableColumn, SelectOption } from '../../shared/components'
 import type { LoadStatus, Shipment } from '../../shared/types'
-import { calculateLoadMargin, formatCurrency } from '../../shared/utils'
+import { calculateLoadMargin, formatContactNumber, formatCurrency } from '../../shared/utils'
 import {
   getShipmentPdfUrl,
   listShipmentEvents,
@@ -196,7 +196,20 @@ export function ShipmentsPage() {
     {
       key: 'driver',
       header: 'Driver',
-      render: (s) => s.driver || 'Unassigned',
+      render: (s) =>
+        s.driverName ? (
+          <>
+            {s.driverName}
+            {s.driverPhone ? (
+              <>
+                <br />
+                <span className="ff-muted">{formatContactNumber(s.driverPhone)}</span>
+              </>
+            ) : null}
+          </>
+        ) : (
+          'Unassigned'
+        ),
     },
     {
       key: 'status',

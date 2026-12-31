@@ -44,3 +44,31 @@ export function formatContactNumber(value?: string | null): string {
   }
   return trimmed
 }
+
+export function toTimeInputValue(value?: string | null): string {
+  if (!value) return ''
+  return value.length >= 5 ? value.slice(0, 5) : value
+}
+
+export function formatTime(value?: string | null): string {
+  if (!value) return '—'
+  return value.length >= 5 ? value.slice(0, 5) : value
+}
+
+export function formatScheduleWindow(
+  type?: string | null,
+  time?: string | null,
+  timeTo?: string | null,
+): string {
+  const kind = type || 'At'
+  if (kind === 'ASAP' || kind === 'FCFS' || kind === 'To Be Confirmed') {
+    return kind
+  }
+  const t1 = time ? formatTime(time) : ''
+  const t2 = timeTo ? formatTime(timeTo) : ''
+  if (!t1) return kind
+  if (kind === 'Between' && t2) {
+    return `Between ${t1}–${t2} EST`
+  }
+  return `${kind} ${t1} EST`
+}

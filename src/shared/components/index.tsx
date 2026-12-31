@@ -34,6 +34,8 @@ export {
 export type { HighlightItem, TabItem } from './LightningPrimitives'
 export { ModalDialog } from './ModalDialog'
 export type { ModalDialogProps } from './ModalDialog'
+export { ScheduleRow } from './ScheduleRow'
+export type { ScheduleRowProps } from './ScheduleRow'
 export { StatusTag } from './StatusTag'
 
 export function Spinner() {

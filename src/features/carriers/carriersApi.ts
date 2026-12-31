@@ -1,5 +1,5 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../../shared/api'
-import type { Carrier, EquipmentType, Load } from '../../shared/types'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, buildApiUrl } from '../../shared/api'
+import type { Carrier, CarrierInsurance, EquipmentType, Load } from '../../shared/types'
 
 export interface CarrierPayload {
   name: string
@@ -9,6 +9,32 @@ export interface CarrierPayload {
   equipment: EquipmentType
   expiry: string | null
   active: boolean
+  dotNumber?: string | null
+  mcNumber?: string | null
+  safetyRating?: string | null
+  insurance?: CarrierInsurance | null
+}
+
+export interface FmcsaCarrierInfo {
+  mcNumber: string
+  dotNumber?: string | null
+  legalName?: string | null
+  dbaName?: string | null
+  phone?: string | null
+  address?: string | null
+  allowedToOperate: boolean
+  operatingStatus: string
+  authorityStatus: string
+  safetyRating: string
+  bipdInsuranceOnFile?: string | null
+  totalPowerUnits?: number | null
+  totalDrivers?: number | null
+}
+
+export function lookupCarrierByMc(mcNumber: string) {
+  return apiGet<FmcsaCarrierInfo>(
+    `/api/carriers/fmcsa-lookup?mcNumber=${encodeURIComponent(mcNumber.trim())}`,
+  )
 }
 
 export function listCarriers(query?: string) {
@@ -35,6 +61,10 @@ export function getCarrier(id: string) {
   return apiGet<Carrier>(`/api/carriers/${encodeURIComponent(id)}`)
 }
 
+export function listCarrierLoads(id: string) {
+  return apiGet<Load[]>(`/api/carriers/${encodeURIComponent(id)}/loads`)
+}
+
 export interface CarrierCompliancePayload {
   dotNumber?: string | null
   mcNumber?: string | null
@@ -48,6 +78,7 @@ export interface CarrierCompliancePayload {
   companyRisk: string
   monitorCarrier: boolean
   reviewComments?: string | null
+  insurance?: CarrierInsurance | null
 }
 
 export function updateCarrierCompliance(id: string, payload: CarrierCompliancePayload) {
@@ -80,4 +111,51 @@ export function assignCarrierToMatchedLoad(loadId: string, carrierId: string) {
   return apiPost<Load>(`/api/loads/${encodeURIComponent(loadId)}/assign-carrier`, {
     carrierId,
   })
+}
+
+export interface CarrierAttachment {
+  id: string
+  carrierId: string
+  attachmentType: string
+  fileName: string
+  contentType: string
+  fileSize: number
+  uploadedBy: string
+  uploadedAt: string
+}
+
+export function listCarrierAttachments(carrierId: string) {
+  return apiGet<CarrierAttachment[]>(
+    `/api/carriers/${encodeURIComponent(carrierId)}/attachments`,
+  )
+}
+
+export async function uploadCarrierAttachment(
+  carrierId: string,
+  attachmentType: string,
+  file: File,
+): Promise<CarrierAttachment> {
+  const formData = new FormData()
+  formData.append('attachmentType', attachmentType)
+  formData.append('file', file)
+  const res = await fetch(
+    buildApiUrl(`/api/carriers/${encodeURIComponent(carrierId)}/attachments`),
+    { method: 'POST', body: formData },
+  )
+  if (!res.ok) {
+    throw new Error(`Upload failed (${res.status})`)
+  }
+  return (await res.json()) as CarrierAttachment
+}
+
+export function getCarrierAttachmentUrl(carrierId: string, attachmentId: string) {
+  return buildApiUrl(
+    `/api/carriers/${encodeURIComponent(carrierId)}/attachments/${encodeURIComponent(attachmentId)}`,
+  )
+}
+
+export function deleteCarrierAttachment(carrierId: string, attachmentId: string) {
+  return apiDelete(
+    `/api/carriers/${encodeURIComponent(carrierId)}/attachments/${encodeURIComponent(attachmentId)}`,
+  )
 }

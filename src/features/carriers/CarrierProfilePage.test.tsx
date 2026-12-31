@@ -27,6 +27,41 @@ describe('CarrierProfilePage', () => {
       companyRisk: 'Acceptable',
       monitorCarrier: true,
     })
+    vi.mocked(carriersApi.listCarrierLoads).mockResolvedValueOnce([
+      {
+        id: 'l-10',
+        loadNumber: 'LD-10010',
+        customerId: 'c-1',
+        customer: 'Maple Retail',
+        origin: 'Brampton, ON',
+        destination: 'Montreal, QC',
+        pickup: '2026-12-20',
+        delivery: '2026-12-21',
+        equipment: 'Dry Van',
+        commodity: 'Food',
+        weight: 30000,
+        carrierId: 'ca-1',
+        carrier: 'Mansur Trucking, Inc.',
+        driverName: 'Alex Morgan',
+        status: 'Delivered',
+        revenue: 2500,
+        cost: 2000,
+        extra: 0,
+        pod: true,
+      },
+    ])
+    vi.mocked(carriersApi.listCarrierAttachments).mockResolvedValueOnce([
+      {
+        id: 'att-1',
+        carrierId: 'ca-1',
+        attachmentType: 'Certificate of Insurance',
+        fileName: 'COI-2026.pdf',
+        contentType: 'application/pdf',
+        fileSize: 11450,
+        uploadedBy: 'Admin',
+        uploadedAt: '2026-12-30T12:55:00Z',
+      },
+    ])
     vi.mocked(carriersApi.matchTruckToLoads).mockResolvedValueOnce([
       {
         id: 'l-99',
@@ -60,6 +95,12 @@ describe('CarrierProfilePage', () => {
     expect(await screen.findByRole('heading', { name: 'Mansur Trucking, Inc.' })).toBeInTheDocument()
     expect(screen.getByText('208105')).toBeInTheDocument()
     expect(screen.getByText('MC170846')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Attachments (1)' }))
+    expect(screen.getByText('COI-2026.pdf')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Loads (1)' }))
+    expect(screen.getByText('LD-10010')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Truck / Load Match' }))
     fireEvent.click(screen.getByRole('button', { name: 'Match Available Loads' }))

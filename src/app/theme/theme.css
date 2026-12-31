@@ -903,6 +903,141 @@ button {
   font-size: 23px;
 }
 
+/* Carrier Insurance Card */
+.ff-insurance-card {
+  border: 1px solid var(--ff-border);
+  border-top: 3px solid #9d783d;
+  border-radius: var(--ff-radius-lg);
+  background: var(--ff-surface);
+  overflow: hidden;
+  margin-top: 16px;
+}
+
+.ff-insurance-head {
+  background: #f5efe3;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--ff-border);
+}
+
+[data-theme='dark'] .ff-insurance-head {
+  background: #272219;
+}
+
+.ff-insurance-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ff-insurance-body {
+  padding: 12px 16px 6px;
+}
+
+.ff-insurance-cols {
+  display: grid;
+  grid-template-columns: 90px 1fr 1fr;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ff-text-muted);
+  padding-bottom: 8px;
+}
+
+.ff-insurance-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--ff-border);
+}
+
+.ff-insurance-row:first-of-type {
+  border-top: 0;
+}
+
+.ff-insurance-cov-label {
+  font-weight: 650;
+  font-size: 13px;
+  padding-top: 9px;
+}
+
+.ff-insurance-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ff-insurance-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ff-input-prefix-wrap {
+  display: flex;
+  align-items: stretch;
+}
+
+.ff-input-prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--ff-surface-subtle);
+  border: 1px solid var(--ff-border-input);
+  border-right: 0;
+  border-radius: var(--ff-radius-input) 0 0 var(--ff-radius-input);
+  color: #8c6b32;
+  font-weight: 700;
+}
+
+.ff-input-prefix-wrap .ff-input {
+  border-radius: 0 var(--ff-radius-input) var(--ff-radius-input) 0;
+}
+
+/* Schedule Row (Exspeedite-style Date + Qualifier + Time + Timezone) */
+.ff-schedule-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ff-schedule-row {
+  display: grid;
+  grid-template-columns: 70px 150px 155px minmax(120px, 1fr) 36px;
+  gap: 8px;
+  align-items: center;
+}
+
+.ff-schedule-label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ff-text-label);
+}
+
+.ff-schedule-times {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .ff-schedule-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ff-schedule-label {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Carrier Compliance Risk Strip */
 .ff-risk-strip {
   display: grid;

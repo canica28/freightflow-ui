@@ -4,7 +4,6 @@ import type {
   CarrierQuote,
   Customer,
   CustomerQuote,
-  Driver,
   EquipmentType,
   Load,
   LoadStatus,
@@ -15,13 +14,24 @@ export interface LoadPayload {
   reference: string | null
   origin: string
   destination: string
-  pickup: string
-  delivery: string
+  pickup: string | null
+  pickupTimeType: string
+  pickupTime: string | null
+  pickupTimeTo: string | null
+  pickupTimezone: string
+  delivery: string | null
+  deliveryTimeType: string
+  deliveryTime: string | null
+  deliveryTimeTo: string | null
+  deliveryTimezone: string
+  pickupConfNumber: string | null
+  deliveryConfNumber: string | null
   equipment: EquipmentType
   commodity: string
   weight: number
   carrierId: string | null
-  driverId: string | null
+  driverName: string | null
+  driverPhone: string | null
   status: LoadStatus
   revenue: number
   cost: number
@@ -51,10 +61,14 @@ export interface LoadStatusEvent {
   occurredAt: string
 }
 
-export function listLoads(query?: string, status?: string) {
+export function listLoads(query?: string, statuses?: LoadStatus[]) {
   const params = new URLSearchParams()
   if (query?.trim()) params.set('q', query.trim())
-  if (status && status !== 'All statuses') params.set('status', status)
+  if (statuses && statuses.length > 0) {
+    for (const s of statuses) {
+      params.append('status', s)
+    }
+  }
   const qs = params.toString()
   return apiGet<Load[]>(qs ? `/api/loads?${qs}` : '/api/loads')
 }
@@ -81,7 +95,8 @@ export function deleteLoad(id: string) {
 
 export interface AssignCarrierPayload {
   carrierId: string
-  driverId: string | null
+  driverName: string | null
+  driverPhone: string | null
   cost: number
   extra: number
 }
@@ -153,10 +168,6 @@ export function listLoadCustomers() {
 
 export function listLoadCarriers() {
   return apiGet<Carrier[]>('/api/carriers')
-}
-
-export function listLoadDrivers() {
-  return apiGet<Driver[]>('/api/drivers')
 }
 
 export function listLoadCustomerQuotes(loadId: string) {

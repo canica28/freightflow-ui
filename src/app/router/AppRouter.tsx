@@ -8,7 +8,6 @@ import { CarrierProfilePage } from '../../features/carriers/CarrierProfilePage'
 import { CustomersPage } from '../../features/customers'
 import { CustomerDetailPage } from '../../features/customers/CustomerDetailPage'
 import { DashboardPage } from '../../features/dashboard'
-import { DriversPage } from '../../features/drivers'
 import { FinancePage } from '../../features/finance'
 import { LoadsPage } from '../../features/loads'
 import { LoadDetailPage } from '../../features/loads/LoadDetailPage'
@@ -33,7 +32,6 @@ export function AppRouter() {
         <Route path="/customers/:id" element={<CustomerDetailPage />} />
         <Route path="/carriers" element={<CarriersPage />} />
         <Route path="/carriers/:id" element={<CarrierProfilePage />} />
-        <Route path="/drivers" element={<DriversPage />} />
         <Route path="/finance" element={<FinancePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

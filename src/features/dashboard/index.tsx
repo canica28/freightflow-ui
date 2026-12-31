@@ -15,20 +15,33 @@ import {
   Notice,
   PageHeader,
   Panel,
+  ScheduleRow,
   SelectInput,
   Spinner,
   StatusTag,
+  TabBar,
   TextInput,
 } from '../../shared/components'
-import type { DataTableColumn, SelectOption } from '../../shared/components'
+import type { DataTableColumn, SelectOption, TabItem } from '../../shared/components'
 import { EQUIPMENT_TYPES, LOAD_STATUSES } from '../../shared/types'
-import type { Carrier, Customer, Driver, EquipmentType, Load, LoadStatus } from '../../shared/types'
-import { calculateLoadMargin, formatCurrency } from '../../shared/utils'
+import type {
+  Carrier,
+  Customer,
+  EquipmentType,
+  Load,
+  LoadStatus,
+  ScheduleTimeType,
+} from '../../shared/types'
+import {
+  calculateLoadMargin,
+  formatContactNumber,
+  formatCurrency,
+  toTimeInputValue,
+} from '../../shared/utils'
 import {
   createDashboardLoad,
   listDashboardCarriers,
   listDashboardCustomers,
-  listDashboardDrivers,
   listDashboardLoads,
   updateDashboardLoad,
 } from './dashboardApi'
@@ -42,18 +55,34 @@ const CARRIER_REQUIRED_STATUSES: LoadStatus[] = [
   'Delivered',
 ]
 
+type LoadModalTab = 'load' | 'carrier'
+
+const LOAD_MODAL_TABS: TabItem<LoadModalTab>[] = [
+  { id: 'load', label: 'Load Details' },
+  { id: 'carrier', label: 'Carrier Details' },
+]
+
 interface LoadFormState {
   customerId: string
   reference: string
   origin: string
   destination: string
   pickup: string
+  pickupTimeType: ScheduleTimeType
+  pickupTime: string
+  pickupTimeTo: string
+  pickupConfNumber: string
   delivery: string
+  deliveryTimeType: ScheduleTimeType
+  deliveryTime: string
+  deliveryTimeTo: string
+  deliveryConfNumber: string
   equipment: EquipmentType
   commodity: string
   weight: string
   carrierId: string
-  driverId: string
+  driverName: string
+  driverPhone: string
   status: LoadStatus
   revenue: string
   cost: string
@@ -69,12 +98,21 @@ function toFormState(load?: Load): LoadFormState {
       origin: '',
       destination: '',
       pickup: '',
+      pickupTimeType: 'By',
+      pickupTime: '',
+      pickupTimeTo: '',
+      pickupConfNumber: '',
       delivery: '',
+      deliveryTimeType: 'At',
+      deliveryTime: '',
+      deliveryTimeTo: '',
+      deliveryConfNumber: '',
       equipment: 'Dry Van',
       commodity: '',
       weight: '0',
       carrierId: '',
-      driverId: '',
+      driverName: '',
+      driverPhone: '',
       status: 'Draft',
       revenue: '0',
       cost: '0',
@@ -88,12 +126,21 @@ function toFormState(load?: Load): LoadFormState {
     origin: load.origin ?? '',
     destination: load.destination ?? '',
     pickup: load.pickup ?? '',
+    pickupTimeType: (load.pickupTimeType as ScheduleTimeType) || 'At',
+    pickupTime: toTimeInputValue(load.pickupTime),
+    pickupTimeTo: toTimeInputValue(load.pickupTimeTo),
+    pickupConfNumber: load.pickupConfNumber ?? '',
     delivery: load.delivery ?? '',
+    deliveryTimeType: (load.deliveryTimeType as ScheduleTimeType) || 'At',
+    deliveryTime: toTimeInputValue(load.deliveryTime),
+    deliveryTimeTo: toTimeInputValue(load.deliveryTimeTo),
+    deliveryConfNumber: load.deliveryConfNumber ?? '',
     equipment: load.equipment ?? 'Dry Van',
     commodity: load.commodity ?? '',
     weight: String(load.weight ?? 0),
     carrierId: load.carrierId ?? '',
-    driverId: load.driverId ?? '',
+    driverName: load.driverName ?? '',
+    driverPhone: formatContactNumber(load.driverPhone),
     status: load.status ?? 'Draft',
     revenue: String(load.revenue ?? 0),
     cost: String(load.cost ?? 0),
@@ -106,11 +153,11 @@ export function DashboardPage() {
   const [loads, setLoads] = useState<Load[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carriers, setCarriers] = useState<Carrier[]>([])
-  const [drivers, setDrivers] = useState<Driver[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [modalOpen, setModalOpen] = useState(false)
+  const [modalTab, setModalTab] = useState<LoadModalTab>('load')
   const [editingLoad, setEditingLoad] = useState<Load | null>(null)
   const [form, setForm] = useState<LoadFormState>(() => toFormState())
   const [formError, setFormError] = useState<string | null>(null)
@@ -124,14 +171,12 @@ export function DashboardPage() {
       listDashboardLoads(),
       listDashboardCustomers(),
       listDashboardCarriers(),
-      listDashboardDrivers(),
     ])
-      .then(([loadsData, customersData, carriersData, driversData]) => {
+      .then(([loadsData, customersData, carriersData]) => {
         if (cancelled) return
         setLoads(loadsData)
         setCustomers(customersData)
         setCarriers(carriersData)
-        setDrivers(driversData)
         setLoadError(null)
       })
       .catch((err) => {
@@ -253,9 +298,6 @@ export function DashboardPage() {
       value: c.id,
       label: c.active === false ? `${c.name} (Inactive)` : c.name,
     }))
-  const driverOptions: SelectOption[] = drivers
-    .filter((d) => d.carrierId === form.carrierId)
-    .map((d) => ({ value: d.id, label: d.name }))
   const equipmentOptions: SelectOption[] = EQUIPMENT_TYPES.map((e) => ({
     value: e,
     label: e,
@@ -272,6 +314,7 @@ export function DashboardPage() {
   function openNewModal() {
     setEditingLoad(null)
     setForm(toFormState())
+    setModalTab('load')
     setFormError(null)
     setModalOpen(true)
   }
@@ -279,6 +322,7 @@ export function DashboardPage() {
   function openEditModal(load: Load) {
     setEditingLoad(load)
     setForm(toFormState(load))
+    setModalTab('load')
     setFormError(null)
     setModalOpen(true)
   }
@@ -287,15 +331,28 @@ export function DashboardPage() {
     e.preventDefault()
     setFormError(null)
 
-    if (form.delivery && form.pickup && form.delivery < form.pickup) {
-      setFormError('Delivery date must be on or after pickup date.')
+    if (!form.customerId) {
+      setModalTab('load')
+      setFormError('Customer is required.')
+      return
+    }
+    if (!form.pickup || !form.delivery) {
+      setModalTab('load')
+      setFormError('Pickup and delivery date & time are required.')
+      return
+    }
+    if (form.delivery < form.pickup) {
+      setModalTab('load')
+      setFormError('Delivery date and time must be on or after pickup date and time.')
       return
     }
     if (CARRIER_REQUIRED_STATUSES.includes(form.status) && !form.carrierId) {
+      setModalTab('carrier')
       setFormError('Assign a carrier before selecting this status.')
       return
     }
     if (form.pod && form.status !== 'Delivered') {
+      setModalTab('carrier')
       setFormError('POD can be recorded for delivered loads only.')
       return
     }
@@ -305,13 +362,24 @@ export function DashboardPage() {
       reference: form.reference.trim() ? form.reference.trim() : null,
       origin: form.origin.trim(),
       destination: form.destination.trim(),
-      pickup: form.pickup,
-      delivery: form.delivery,
+      pickup: form.pickup || null,
+      pickupTimeType: form.pickupTimeType,
+      pickupTime: form.pickupTime || null,
+      pickupTimeTo: form.pickupTimeType === 'Between' ? form.pickupTimeTo || null : null,
+      pickupTimezone: 'EST',
+      delivery: form.delivery || null,
+      deliveryTimeType: form.deliveryTimeType,
+      deliveryTime: form.deliveryTime || null,
+      deliveryTimeTo: form.deliveryTimeType === 'Between' ? form.deliveryTimeTo || null : null,
+      deliveryTimezone: 'EST',
+      pickupConfNumber: form.pickupConfNumber.trim() || null,
+      deliveryConfNumber: form.deliveryConfNumber.trim() || null,
       equipment: form.equipment,
       commodity: form.commodity.trim(),
       weight: Number(form.weight || 0),
       carrierId: form.carrierId ? form.carrierId : null,
-      driverId: form.driverId ? form.driverId : null,
+      driverName: form.driverName.trim() ? form.driverName.trim() : null,
+      driverPhone: form.driverPhone.trim() ? form.driverPhone.trim() : null,
       status: form.status,
       revenue: Number(form.revenue || 0),
       cost: Number(form.cost || 0),
@@ -409,162 +477,207 @@ export function DashboardPage() {
       <ModalDialog
         open={modalOpen}
         title={editingLoad ? `Edit ${editingLoad.loadNumber || editingLoad.id}` : 'New load'}
-        subtitle="Freight order and shipment details"
+        subtitle="Save with load details only, or add carrier & driver details in the second tab."
         onClose={() => setModalOpen(false)}
       >
-        <form onSubmit={(e) => void handleSubmit(e)}>
+        <TabBar tabs={LOAD_MODAL_TABS} activeTab={modalTab} onChange={setModalTab} />
+
+        <form onSubmit={(e) => void handleSubmit(e)} style={{ marginTop: 16 }}>
           {formError ? (
             <div className="ff-field-error" style={{ marginBottom: 14 }}>
               {formError}
             </div>
           ) : null}
 
-          <FormSection title="Customer & reference" />
-          <FormGrid>
-            <SelectInput
-              label="Customer"
-              required
-              placeholder="Select customer"
-              options={customerOptions}
-              value={form.customerId}
-              onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))}
-            />
-            <TextInput
-              label="Customer reference"
-              value={form.reference}
-              onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))}
-            />
-          </FormGrid>
+          {modalTab === 'load' ? (
+            <>
+              <FormSection title="Customer & reference" />
+              <FormGrid>
+                <SelectInput
+                  label="Customer"
+                  required
+                  placeholder="Select customer"
+                  options={customerOptions}
+                  value={form.customerId}
+                  onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))}
+                />
+                <TextInput
+                  label="Customer reference"
+                  value={form.reference}
+                  onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))}
+                />
+              </FormGrid>
 
-          <FormSection title="Pickup & delivery" />
-          <FormGrid>
-            <AddressAutocompleteInput
-              label="Pickup address / city"
-              required
-              value={form.origin}
-              onChange={(val) => setForm((f) => ({ ...f, origin: val }))}
-            />
-            <AddressAutocompleteInput
-              label="Delivery address / city"
-              required
-              value={form.destination}
-              onChange={(val) => setForm((f) => ({ ...f, destination: val }))}
-            />
-            <TextInput
-              label="Pickup date"
-              type="date"
-              required
-              value={form.pickup}
-              onChange={(e) => setForm((f) => ({ ...f, pickup: e.target.value }))}
-            />
-            <TextInput
-              label="Delivery date"
-              type="date"
-              required
-              value={form.delivery}
-              onChange={(e) => setForm((f) => ({ ...f, delivery: e.target.value }))}
-            />
-          </FormGrid>
+              <FormSection title="Pickup & delivery" />
+              <FormGrid>
+                <AddressAutocompleteInput
+                  label="Pickup address / city"
+                  required
+                  value={form.origin}
+                  onChange={(val) => setForm((f) => ({ ...f, origin: val }))}
+                />
+                <AddressAutocompleteInput
+                  label="Delivery address / city"
+                  required
+                  value={form.destination}
+                  onChange={(val) => setForm((f) => ({ ...f, destination: val }))}
+                />
+                <TextInput
+                  label="Pickup Conf #"
+                  placeholder="Optional pickup confirmation #"
+                  value={form.pickupConfNumber}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, pickupConfNumber: e.target.value }))
+                  }
+                />
+                <TextInput
+                  label="Delivery Conf #"
+                  placeholder="Optional delivery confirmation #"
+                  value={form.deliveryConfNumber}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, deliveryConfNumber: e.target.value }))
+                  }
+                />
+              </FormGrid>
+              <div className="ff-schedule-stack">
+                <ScheduleRow
+                  label="Pickup"
+                  required
+                  date={form.pickup}
+                  timeType={form.pickupTimeType}
+                  time={form.pickupTime}
+                  timeTo={form.pickupTimeTo}
+                  onDateChange={(v) => setForm((f) => ({ ...f, pickup: v }))}
+                  onTimeTypeChange={(v) => setForm((f) => ({ ...f, pickupTimeType: v }))}
+                  onTimeChange={(v) => setForm((f) => ({ ...f, pickupTime: v }))}
+                  onTimeToChange={(v) => setForm((f) => ({ ...f, pickupTimeTo: v }))}
+                />
+                <ScheduleRow
+                  label="Deliver"
+                  required
+                  date={form.delivery}
+                  timeType={form.deliveryTimeType}
+                  time={form.deliveryTime}
+                  timeTo={form.deliveryTimeTo}
+                  onDateChange={(v) => setForm((f) => ({ ...f, delivery: v }))}
+                  onTimeTypeChange={(v) => setForm((f) => ({ ...f, deliveryTimeType: v }))}
+                  onTimeChange={(v) => setForm((f) => ({ ...f, deliveryTime: v }))}
+                  onTimeToChange={(v) => setForm((f) => ({ ...f, deliveryTimeTo: v }))}
+                />
+              </div>
 
-          <FormSection title="Freight & dispatch" />
-          <FormGrid>
-            <SelectInput
-              label="Equipment"
-              required
-              options={equipmentOptions}
-              value={form.equipment}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, equipment: e.target.value as EquipmentType }))
-              }
-            />
-            <TextInput
-              label="Commodity"
-              required
-              value={form.commodity}
-              onChange={(e) => setForm((f) => ({ ...f, commodity: e.target.value }))}
-            />
-            <TextInput
-              label="Weight (lbs)"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={form.weight}
-              onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
-            />
-            <SelectInput
-              label="Carrier"
-              placeholder="Unassigned"
-              options={carrierOptions}
-              value={form.carrierId}
-              onChange={(e) => {
-                const nextCarrierId = e.target.value
-                setForm((f) => ({
-                  ...f,
-                  carrierId: nextCarrierId,
-                  driverId: drivers.some(
-                    (d) => d.id === f.driverId && d.carrierId === nextCarrierId,
-                  )
-                    ? f.driverId
-                    : '',
-                }))
-              }}
-            />
-            <SelectInput
-              label="Driver"
-              placeholder="Unassigned"
-              options={driverOptions}
-              value={form.driverId}
-              onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))}
-            />
-            <SelectInput
-              label="Status"
-              required
-              options={statusOptions}
-              value={form.status}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, status: e.target.value as LoadStatus }))
-              }
-            />
-          </FormGrid>
+              <FormSection title="Freight & customer rate" />
+              <FormGrid>
+                <SelectInput
+                  label="Equipment"
+                  required
+                  options={equipmentOptions}
+                  value={form.equipment}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, equipment: e.target.value as EquipmentType }))
+                  }
+                />
+                <TextInput
+                  label="Commodity"
+                  required
+                  value={form.commodity}
+                  onChange={(e) => setForm((f) => ({ ...f, commodity: e.target.value }))}
+                />
+                <TextInput
+                  label="Weight (lbs)"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={form.weight}
+                  onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
+                />
+                <TextInput
+                  label="Customer rate (CAD)"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={form.revenue}
+                  onChange={(e) => setForm((f) => ({ ...f, revenue: e.target.value }))}
+                />
+                <SelectInput
+                  label="Status"
+                  required
+                  options={statusOptions}
+                  value={form.status}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, status: e.target.value as LoadStatus }))
+                  }
+                />
+              </FormGrid>
+            </>
+          ) : (
+            <>
+              <FormSection title="Carrier & driver assignment" />
+              <FormGrid>
+                <SelectInput
+                  label="Carrier"
+                  placeholder="Unassigned"
+                  options={carrierOptions}
+                  value={form.carrierId}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, carrierId: e.target.value }))
+                  }
+                />
+                <TextInput
+                  label="Driver name"
+                  placeholder="e.g. Alex Morgan"
+                  value={form.driverName}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, driverName: e.target.value }))
+                  }
+                />
+                <TextInput
+                  label="Driver contact number"
+                  type="tel"
+                  placeholder="(416) 555-0103"
+                  value={form.driverPhone}
+                  onBlur={() =>
+                    setForm((f) => ({
+                      ...f,
+                      driverPhone: formatContactNumber(f.driverPhone),
+                    }))
+                  }
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, driverPhone: e.target.value }))
+                  }
+                />
+                <CheckboxField
+                  label="POD received"
+                  checked={form.pod}
+                  onChange={(e) => setForm((f) => ({ ...f, pod: e.target.checked }))}
+                />
+              </FormGrid>
 
-          <FormSection title="Rates (CAD)" />
-          <FormGrid>
-            <TextInput
-              label="Customer rate"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={form.revenue}
-              onChange={(e) => setForm((f) => ({ ...f, revenue: e.target.value }))}
-            />
-            <TextInput
-              label="Carrier rate"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={form.cost}
-              onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
-            />
-            <TextInput
-              label="Additional direct costs"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={form.extra}
-              onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
-            />
-            <CheckboxField
-              label="POD received"
-              checked={form.pod}
-              onChange={(e) => setForm((f) => ({ ...f, pod: e.target.checked }))}
-            />
-          </FormGrid>
+              <FormSection title="Carrier rates (CAD)" />
+              <FormGrid>
+                <TextInput
+                  label="Carrier rate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.cost}
+                  onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
+                />
+                <TextInput
+                  label="Additional direct costs"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.extra}
+                  onChange={(e) => setForm((f) => ({ ...f, extra: e.target.value }))}
+                />
+              </FormGrid>
 
-          <MarginSummary label="Estimated gross margin" value={liveMarginValue} />
+              <MarginSummary label="Estimated gross margin" value={liveMarginValue} />
+            </>
+          )}
 
           <FormActions
             onCancel={() => setModalOpen(false)}

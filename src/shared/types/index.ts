@@ -17,6 +17,28 @@ export const EQUIPMENT_TYPES = ['Dry Van', 'Reefer', 'Flatbed', 'Other'] as cons
 
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number]
 
+export const SCHEDULE_TIME_TYPES = [
+  'At',
+  'By',
+  'After',
+  'Between',
+  'ASAP',
+  'FCFS',
+  'To Be Confirmed',
+] as const
+
+export type ScheduleTimeType = (typeof SCHEDULE_TIME_TYPES)[number]
+
+export const TIMEZONES = [
+  'Eastern',
+  'Central',
+  'Mountain',
+  'Pacific',
+  'Atlantic',
+] as const
+
+export type TimezoneName = (typeof TIMEZONES)[number]
+
 export interface Customer {
   id: string
   name: string
@@ -34,6 +56,20 @@ export interface Customer {
   receivingHours?: string | null
   pickupAppointmentRequired?: boolean
   deliveryAppointmentRequired?: boolean
+}
+
+export interface InsuranceCoverage {
+  limit?: number | null
+  expiry?: string | null
+  provider?: string | null
+  policyNumber?: string | null
+}
+
+export interface CarrierInsurance {
+  currency?: 'CAD' | 'USD' | string
+  general?: InsuranceCoverage | null
+  auto?: InsuranceCoverage | null
+  cargo?: InsuranceCoverage | null
 }
 
 export interface Carrier {
@@ -57,14 +93,7 @@ export interface Carrier {
   companyRisk?: 'Acceptable' | 'Warning' | 'Unacceptable' | string
   monitorCarrier?: boolean
   reviewComments?: string | null
-}
-
-export interface Driver {
-  id: string
-  name: string
-  carrierId?: string | null
-  carrier?: string | null
-  phone?: string | null
+  insurance?: CarrierInsurance | null
 }
 
 export interface Load {
@@ -76,15 +105,25 @@ export interface Load {
   origin: string
   destination: string
   pickup: string
+  pickupTimeType?: ScheduleTimeType | string | null
+  pickupTime?: string | null
+  pickupTimeTo?: string | null
+  pickupTimezone?: TimezoneName | string | null
   delivery: string
+  deliveryTimeType?: ScheduleTimeType | string | null
+  deliveryTime?: string | null
+  deliveryTimeTo?: string | null
+  deliveryTimezone?: TimezoneName | string | null
+  pickupConfNumber?: string | null
+  deliveryConfNumber?: string | null
   equipment: EquipmentType
   commodity: string
   weight: number
   carrierId?: string | null
   carrier?: string | null
   carrierEmail?: string | null
-  driverId?: string | null
-  driver?: string | null
+  driverName?: string | null
+  driverPhone?: string | null
   status: LoadStatus
   revenue: number
   cost: number

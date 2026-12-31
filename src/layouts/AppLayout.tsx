@@ -13,7 +13,6 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', end: true },
   { to: '/customers', label: 'Accounts' },
   { to: '/carriers', label: 'Carriers' },
-  { to: '/drivers', label: 'Drivers' },
   { to: '/loads', label: 'Loads' },
   { to: '/customer-quotes', label: 'Customer Quotes' },
   { to: '/carrier-quotes', label: 'Carrier Quotes' },

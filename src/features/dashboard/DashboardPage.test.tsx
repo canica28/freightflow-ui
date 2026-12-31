@@ -10,7 +10,6 @@ describe('DashboardPage', () => {
     vi.mocked(dashboardApi.listDashboardLoads).mockResolvedValueOnce([])
     vi.mocked(dashboardApi.listDashboardCustomers).mockResolvedValueOnce([])
     vi.mocked(dashboardApi.listDashboardCarriers).mockResolvedValueOnce([])
-    vi.mocked(dashboardApi.listDashboardDrivers).mockResolvedValueOnce([])
 
     render(<DashboardPage />)
 
@@ -38,8 +37,8 @@ describe('DashboardPage', () => {
         weight: 20000,
         carrierId: 'ca-1',
         carrier: 'Real Carrier',
-        driverId: 'd-1',
-        driver: 'Real Driver',
+        driverName: 'Real Driver',
+        driverPhone: '416-555-0103',
         status: 'In transit',
         revenue: 3000,
         cost: 2200,
@@ -49,7 +48,6 @@ describe('DashboardPage', () => {
     ])
     vi.mocked(dashboardApi.listDashboardCustomers).mockResolvedValueOnce([])
     vi.mocked(dashboardApi.listDashboardCarriers).mockResolvedValueOnce([])
-    vi.mocked(dashboardApi.listDashboardDrivers).mockResolvedValueOnce([])
 
     render(<DashboardPage />)
 

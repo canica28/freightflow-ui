@@ -23,7 +23,9 @@ import type { CarrierQuote, CustomerQuote, Load, LoadStatus } from '../../shared
 import {
   calculateLoadMargin,
   calculateMarginPercent,
+  formatContactNumber,
   formatCurrency,
+  formatScheduleWindow,
 } from '../../shared/utils'
 import {
   acceptLoadCustomerQuote,
@@ -355,8 +357,14 @@ export function LoadDetailPage() {
           { label: 'Mode / Equipment', value: load.equipment || '—' },
           { label: 'Origin', value: load.origin || '—' },
           { label: 'Destination', value: load.destination || '—' },
-          { label: 'Pickup Date', value: load.pickup || '—' },
-          { label: 'Delivery Date', value: load.delivery || '—' },
+          {
+            label: 'Pickup',
+            value: `${load.pickup || '—'} · ${formatScheduleWindow(load.pickupTimeType, load.pickupTime, load.pickupTimeTo)}`,
+          },
+          {
+            label: 'Deliver',
+            value: `${load.delivery || '—'} · ${formatScheduleWindow(load.deliveryTimeType, load.deliveryTime, load.deliveryTimeTo)}`,
+          },
           { label: 'Status', value: <StatusTag status={load.status} /> },
         ]}
       />
@@ -385,6 +393,14 @@ export function LoadDetailPage() {
               <span>{load.reference || '—'}</span>
             </div>
             <div className="ff-detail-field">
+              <span className="ff-detail-label">Pickup Conf #</span>
+              <span>{load.pickupConfNumber || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
+              <span className="ff-detail-label">Delivery Conf #</span>
+              <span>{load.deliveryConfNumber || '—'}</span>
+            </div>
+            <div className="ff-detail-field">
               <span className="ff-detail-label">Commodity</span>
               <span>{load.commodity || '—'}</span>
             </div>
@@ -409,7 +425,10 @@ export function LoadDetailPage() {
             </div>
             <div className="ff-detail-field full">
               <span className="ff-detail-label">Driver</span>
-              <span>{load.driver || 'Unassigned'}</span>
+              <span>
+                {load.driverName || 'Unassigned'}
+                {load.driverPhone ? ` (${formatContactNumber(load.driverPhone)})` : ''}
+              </span>
             </div>
           </CollapsibleSection>
 

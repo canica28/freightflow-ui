@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../shared/api'
 import {
@@ -7,6 +7,7 @@ import {
   ConfirmDialog,
   DataTable,
   FormGrid,
+  FormSection,
   ModalDialog,
   Notice,
   PageHeader,
@@ -20,13 +21,32 @@ import type { DataTableColumn, SelectOption } from '../../shared/components'
 import { EQUIPMENT_TYPES } from '../../shared/types'
 import type { Carrier, EquipmentType } from '../../shared/types'
 import { formatContactNumber, validateContactNumber } from '../../shared/utils'
+import { CarrierInsuranceCard } from './CarrierInsuranceCard'
+import { toInsuranceForm, toInsurancePayload } from './carrierInsuranceUtils'
+import type { CarrierInsuranceForm } from './carrierInsuranceUtils'
 import {
   createCarrier,
   deleteCarrier,
   listCarriers,
+  lookupCarrierByMc,
   updateCarrier,
+  uploadCarrierAttachment,
 } from './carriersApi'
-import type { CarrierPayload } from './carriersApi'
+import type { CarrierPayload, FmcsaCarrierInfo } from './carriersApi'
+
+const ATTACHMENT_TYPE_OPTIONS: SelectOption[] = [
+  { value: 'Contract', label: 'Contract' },
+  { value: 'Carrier Packet', label: 'Carrier Packet' },
+  { value: 'Certificate of Insurance', label: 'Certificate of Insurance' },
+  { value: 'W-9 / Tax', label: 'W-9 / Tax' },
+  { value: 'Authority', label: 'Authority' },
+  { value: 'Other', label: 'Other' },
+]
+
+interface StagedAttachment {
+  attachmentType: string
+  file: File
+}
 
 interface CarrierFormState {
   name: string
@@ -36,6 +56,10 @@ interface CarrierFormState {
   equipment: EquipmentType
   expiry: string
   active: 'active' | 'inactive'
+  dotNumber: string
+  mcNumber: string
+  safetyRating: string
+  insurance: CarrierInsuranceForm
 }
 
 const EMPTY_FORM: CarrierFormState = {
@@ -46,6 +70,10 @@ const EMPTY_FORM: CarrierFormState = {
   equipment: 'Dry Van',
   expiry: '',
   active: 'active',
+  dotNumber: '',
+  mcNumber: '',
+  safetyRating: '',
+  insurance: toInsuranceForm(null),
 }
 
 const EQUIPMENT_OPTIONS: SelectOption[] = EQUIPMENT_TYPES.map((e) => ({
@@ -68,6 +96,10 @@ function toFormState(carrier?: Carrier): CarrierFormState {
     equipment: carrier.equipment ?? 'Dry Van',
     expiry: carrier.expiry ?? '',
     active: carrier.active === false ? 'inactive' : 'active',
+    dotNumber: carrier.dotNumber ?? '',
+    mcNumber: carrier.mcNumber ?? '',
+    safetyRating: carrier.safetyRating ?? '',
+    insurance: toInsuranceForm(carrier.insurance),
   }
 }
 
@@ -84,6 +116,13 @@ export function CarriersPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const [mcLookupInput, setMcLookupInput] = useState('')
+  const [lookingUp, setLookingUp] = useState(false)
+  const [lookupError, setLookupError] = useState<string | null>(null)
+  const [fmcsaResult, setFmcsaResult] = useState<FmcsaCarrierInfo | null>(null)
+  const [stagedType, setStagedType] = useState('Certificate of Insurance')
+  const [stagedFiles, setStagedFiles] = useState<StagedAttachment[]>([])
 
   const fetchCarriers = useCallback(async (query: string) => {
     setLoading(true)
@@ -115,7 +154,52 @@ export function CarriersPage() {
     setFieldErrors({})
     setSubmitError(null)
     setConfirmDelete(false)
+    setMcLookupInput('')
+    setLookupError(null)
+    setFmcsaResult(null)
+    setStagedFiles([])
     setModalOpen(true)
+  }
+
+  function handleStageFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setStagedFiles((prev) => [...prev, { attachmentType: stagedType, file }])
+    e.target.value = ''
+  }
+
+  async function handleFmcsaLookup() {
+    const trimmed = mcLookupInput.trim()
+    if (!trimmed) {
+      setLookupError('Enter an MC number to look up (e.g. MC170846).')
+      return
+    }
+    setLookingUp(true)
+    setLookupError(null)
+    try {
+      const info = await lookupCarrierByMc(trimmed)
+      setFmcsaResult(info)
+    } catch (err) {
+      setLookupError(
+        err instanceof ApiError ? err.message : 'Unable to look up MC number in FMCSA.',
+      )
+    } finally {
+      setLookingUp(false)
+    }
+  }
+
+  function handleConfirmFmcsa() {
+    if (!fmcsaResult) return
+    setForm((f) => ({
+      ...f,
+      name: fmcsaResult.legalName || fmcsaResult.dbaName || f.name,
+      phone: fmcsaResult.phone ? formatContactNumber(fmcsaResult.phone) : f.phone,
+      mcNumber: fmcsaResult.mcNumber || f.mcNumber,
+      dotNumber: fmcsaResult.dotNumber || f.dotNumber,
+      safetyRating: fmcsaResult.safetyRating || f.safetyRating,
+      active: fmcsaResult.allowedToOperate ? 'active' : 'inactive',
+    }))
+    setFmcsaResult(null)
   }
 
   function openEditModal(carrier: Carrier) {
@@ -124,6 +208,7 @@ export function CarriersPage() {
     setFieldErrors({})
     setSubmitError(null)
     setConfirmDelete(false)
+    setStagedFiles([])
     setModalOpen(true)
   }
 
@@ -148,22 +233,35 @@ export function CarriersPage() {
       equipment: form.equipment,
       expiry: form.expiry.trim() ? form.expiry.trim() : null,
       active: form.active === 'active',
+      dotNumber: form.dotNumber.trim() || null,
+      mcNumber: form.mcNumber.trim() || null,
+      safetyRating: form.safetyRating.trim() || null,
+      insurance: toInsurancePayload(form.insurance),
     }
 
     try {
+      let savedCarrier: Carrier
       if (editing) {
-        const updated = await updateCarrier(editing.id, payload)
+        savedCarrier = await updateCarrier(editing.id, payload)
         setCarriers((prev) =>
           prev
-            .map((c) => (c.id === updated.id ? updated : c))
+            .map((c) => (c.id === savedCarrier.id ? savedCarrier : c))
             .sort((a, b) => a.name.localeCompare(b.name)),
         )
       } else {
-        const created = await createCarrier(payload)
+        savedCarrier = await createCarrier(payload)
         setCarriers((prev) =>
-          [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
+          [...prev, savedCarrier].sort((a, b) => a.name.localeCompare(b.name)),
         )
       }
+      for (const staged of stagedFiles) {
+        await uploadCarrierAttachment(
+          savedCarrier.id,
+          staged.attachmentType,
+          staged.file,
+        )
+      }
+      setStagedFiles([])
       setModalOpen(false)
     } catch (err) {
       if (err instanceof ApiError) {
@@ -306,6 +404,45 @@ export function CarriersPage() {
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={(e) => void handleSubmit(e)}>
+          {!editing ? (
+            <div
+              style={{
+                padding: '12px 14px',
+                background: 'var(--ff-surface-muted)',
+                borderRadius: 7,
+                marginBottom: 16,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 650, marginBottom: 8 }}>
+                FMCSA QCMobile Lookup by MC #
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="ff-input"
+                  type="text"
+                  placeholder="Enter MC # (e.g. MC170846 or 170846)"
+                  aria-label="FMCSA MC number lookup"
+                  value={mcLookupInput}
+                  onChange={(e) => setMcLookupInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="ff-btn-secondary"
+                  disabled={lookingUp}
+                  onClick={() => void handleFmcsaLookup()}
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {lookingUp ? 'Looking up…' : 'Lookup MC #'}
+                </button>
+              </div>
+              {lookupError ? (
+                <div className="ff-field-error" style={{ marginTop: 6 }}>
+                  {lookupError}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {submitError ? (
             <div className="ff-field-error" style={{ marginBottom: 14 }}>
               {submitError}
@@ -362,13 +499,6 @@ export function CarriersPage() {
                 setForm((f) => ({ ...f, equipment: e.target.value as EquipmentType }))
               }
             />
-            <TextInput
-              label="Insurance expiry"
-              type="date"
-              value={form.expiry}
-              error={fieldErrors.expiry}
-              onChange={(e) => setForm((f) => ({ ...f, expiry: e.target.value }))}
-            />
             <SelectInput
               label="Status"
               required
@@ -381,7 +511,66 @@ export function CarriersPage() {
                 }))
               }
             />
+            <TextInput
+              label="MC Number"
+              placeholder="e.g. MC170846"
+              value={form.mcNumber}
+              onChange={(e) => setForm((f) => ({ ...f, mcNumber: e.target.value }))}
+            />
+            <TextInput
+              label="US DOT Number"
+              placeholder="e.g. 208105"
+              value={form.dotNumber}
+              onChange={(e) => setForm((f) => ({ ...f, dotNumber: e.target.value }))}
+            />
           </FormGrid>
+
+          <CarrierInsuranceCard
+            value={form.insurance}
+            onChange={(next) => setForm((f) => ({ ...f, insurance: next }))}
+          />
+
+          <FormSection title="Attachments (Contract, Carrier Packet, COI)" />
+          <FormGrid>
+            <SelectInput
+              label="Attachment type"
+              options={ATTACHMENT_TYPE_OPTIONS}
+              value={stagedType}
+              onChange={(e) => setStagedType(e.target.value)}
+            />
+            <label className="ff-field">
+              <span>Add attachment (PDF / image)</span>
+              <input
+                type="file"
+                className="ff-input"
+                onChange={handleStageFile}
+              />
+            </label>
+          </FormGrid>
+          {stagedFiles.length > 0 ? (
+            <div className="ff-timeline" style={{ marginTop: 10 }}>
+              {stagedFiles.map((item, idx) => (
+                <div key={`${item.file.name}-${idx}`} className="ff-timeline-item">
+                  <div>
+                    <StatusTag status={item.attachmentType} />{' '}
+                    <span style={{ marginLeft: 6, fontWeight: 600 }}>
+                      {item.file.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="ff-btn-secondary"
+                    style={{ padding: '3px 8px', fontSize: 11 }}
+                    onClick={() =>
+                      setStagedFiles((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div className="ff-actions-split">
             <div>
@@ -422,6 +611,80 @@ export function CarriersPage() {
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => void handleConfirmDelete()}
       />
+
+      <ModalDialog
+        open={Boolean(fmcsaResult)}
+        title="FMCSA Carrier Found — Confirm Details"
+        subtitle="Verify the information pulled from FMCSA QCMobile before pre-populating the carrier form."
+        onClose={() => setFmcsaResult(null)}
+      >
+        {fmcsaResult ? (
+          <div>
+            <div className="ff-collapsible-body" style={{ padding: 0, marginBottom: 16 }}>
+              <div className="ff-detail-field full">
+                <span className="ff-detail-label">Legal Company Name</span>
+                <strong>{fmcsaResult.legalName || '—'}</strong>
+              </div>
+              {fmcsaResult.dbaName ? (
+                <div className="ff-detail-field full">
+                  <span className="ff-detail-label">DBA Name</span>
+                  <span>{fmcsaResult.dbaName}</span>
+                </div>
+              ) : null}
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">MC Number</span>
+                <span>{fmcsaResult.mcNumber}</span>
+              </div>
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">US DOT Number</span>
+                <span>{fmcsaResult.dotNumber || '—'}</span>
+              </div>
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">Operating Status</span>
+                <StatusTag status={fmcsaResult.operatingStatus} />
+              </div>
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">Authority / Safety</span>
+                <span>
+                  {fmcsaResult.authorityStatus} · {fmcsaResult.safetyRating}
+                </span>
+              </div>
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">Phone</span>
+                <span>{formatContactNumber(fmcsaResult.phone) || '—'}</span>
+              </div>
+              <div className="ff-detail-field">
+                <span className="ff-detail-label">Fleet Size</span>
+                <span>
+                  {fmcsaResult.totalPowerUnits ?? '—'} trucks ·{' '}
+                  {fmcsaResult.totalDrivers ?? '—'} drivers
+                </span>
+              </div>
+              <div className="ff-detail-field full">
+                <span className="ff-detail-label">Physical Address</span>
+                <span>{fmcsaResult.address || '—'}</span>
+              </div>
+            </div>
+
+            <div className="ff-actions">
+              <button
+                type="button"
+                className="ff-btn-secondary"
+                onClick={() => setFmcsaResult(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="ff-btn-primary"
+                onClick={handleConfirmFmcsa}
+              >
+                Confirm & Pre-populate
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </ModalDialog>
     </div>
   )
 }
