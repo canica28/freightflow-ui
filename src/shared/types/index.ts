@@ -79,6 +79,24 @@ export const TIMEZONES = [
 
 export type TimezoneName = (typeof TIMEZONES)[number]
 
+export type UserRole = 'ADMIN' | 'OPERATION_MANAGER' | 'DISPATCHER'
+
+export interface AuthUser {
+  id: string
+  fullName: string
+  email: string
+  role: UserRole
+}
+
+export interface Employee {
+  id: string
+  fullName: string
+  email: string
+  role: UserRole
+  active: boolean
+  createdAt: string
+}
+
 export interface Customer {
   id: string
   name: string
@@ -96,6 +114,8 @@ export interface Customer {
   receivingHours?: string | null
   pickupAppointmentRequired?: boolean
   deliveryAppointmentRequired?: boolean
+  createdById?: string | null
+  createdByName?: string | null
 }
 
 export interface InsuranceCoverage {
@@ -134,6 +154,8 @@ export interface Carrier {
   monitorCarrier?: boolean
   reviewComments?: string | null
   insurance?: CarrierInsurance | null
+  createdById?: string | null
+  createdByName?: string | null
 }
 
 export interface Load {
@@ -159,6 +181,7 @@ export interface Load {
   equipment: EquipmentType
   commodity: string
   weight: number
+  skids?: number | null
   carrierId?: string | null
   carrier?: string | null
   carrierEmail?: string | null
@@ -177,6 +200,8 @@ export interface Load {
   temperature?: number | null
   tempUnit?: string | null
   reeferType?: string | null
+  createdById?: string | null
+  createdByName?: string | null
 }
 
 export type Shipment = Load

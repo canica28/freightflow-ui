@@ -53,7 +53,7 @@ describe('LoadsPage & LoadFormPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'In transit' }))
 
     await waitFor(() => {
-      expect(loadsApi.listLoads).toHaveBeenLastCalledWith('', ['Available', 'In transit'])
+      expect(loadsApi.listLoads).toHaveBeenLastCalledWith('', ['Available', 'In transit'], undefined)
     })
   })
 
@@ -70,6 +70,7 @@ describe('LoadsPage & LoadFormPage', () => {
       <MemoryRouter initialEntries={['/loads/new']}>
         <Routes>
           <Route path="/loads/new" element={<LoadFormPage />} />
+          <Route path="/loads/:id/edit" element={<LoadFormPage />} />
           <Route path="/loads/:id" element={<div>Load Detail</div>} />
         </Routes>
       </MemoryRouter>,
@@ -88,11 +89,15 @@ describe('LoadsPage & LoadFormPage', () => {
     fireEvent.change(screen.getByLabelText('Deliver time type'), { target: { value: 'At' } })
     fireEvent.change(screen.getByLabelText('Deliver time'), { target: { value: '14:00' } })
     fireEvent.change(screen.getByLabelText('Commodity'), { target: { value: 'Food products' } })
+    fireEvent.change(screen.getByLabelText('Number of skids'), { target: { value: '6' } })
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Available' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save load' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Continue to Carrier Details' }))
 
-    expect(await screen.findByText('Load Detail')).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Load LD-1002 saved\. Add carrier details below or click Cancel\./),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Carrier')).toBeInTheDocument()
     expect(loadsApi.createLoad).toHaveBeenCalledWith(
       expect.objectContaining({
         pickup: '2026-12-02',
@@ -102,9 +107,14 @@ describe('LoadsPage & LoadFormPage', () => {
         pickupConfNumber: 'PU-777',
         delivery: '2026-12-03',
         deliveryConfNumber: 'DEL-888',
+        skids: 6,
         carrierId: null,
       }),
     )
+
+    // User can finish without adding carrier details
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('Load Detail')).toBeInTheDocument()
   })
 
   it('assigns a carrier from the table action on LoadsPage', async () => {

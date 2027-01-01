@@ -1,9 +1,18 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, buildApiUrl } from '../../shared/api'
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPut,
+  buildApiUrl,
+  getAuthToken,
+} from '../../shared/api'
 import type {
   Carrier,
   CarrierQuote,
   Customer,
   CustomerQuote,
+  Employee,
   EquipmentType,
   Load,
   LoadStatus,
@@ -29,6 +38,7 @@ export interface LoadPayload {
   equipment: EquipmentType
   commodity: string
   weight: number
+  skids?: number | null
   carrierId: string | null
   driverName: string | null
   driverPhone: string | null
@@ -67,7 +77,7 @@ export interface LoadStatusEvent {
   occurredAt: string
 }
 
-export function listLoads(query?: string, statuses?: LoadStatus[]) {
+export function listLoads(query?: string, statuses?: LoadStatus[], createdById?: string) {
   const params = new URLSearchParams()
   if (query?.trim()) params.set('q', query.trim())
   if (statuses && statuses.length > 0) {
@@ -75,8 +85,13 @@ export function listLoads(query?: string, statuses?: LoadStatus[]) {
       params.append('status', s)
     }
   }
+  if (createdById) params.set('createdById', createdById)
   const qs = params.toString()
   return apiGet<Load[]>(qs ? `/api/loads?${qs}` : '/api/loads')
+}
+
+export function listLoadOwners() {
+  return apiGet<Employee[]>('/api/employees')
 }
 
 export function getLoad(id: string) {
@@ -138,8 +153,10 @@ export async function uploadLoadDocument(
   const formData = new FormData()
   formData.append('documentType', documentType)
   formData.append('file', file)
+  const token = getAuthToken()
   const res = await fetch(buildApiUrl(`/api/loads/${encodeURIComponent(loadId)}/documents`), {
     method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: formData,
   })
   if (!res.ok) {
@@ -151,6 +168,7 @@ export async function uploadLoadDocument(
 export function getLoadDocumentUrl(loadId: string, docId: string) {
   return buildApiUrl(
     `/api/loads/${encodeURIComponent(loadId)}/documents/${encodeURIComponent(docId)}`,
+    true,
   )
 }
 
@@ -161,11 +179,11 @@ export function deleteLoadDocument(loadId: string, docId: string) {
 }
 
 export function getRateConfirmPdfUrl(id: string) {
-  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/pdf`)
+  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/pdf`, true)
 }
 
 export function getBolPdfUrl(id: string) {
-  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/bol-pdf`)
+  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/bol-pdf`, true)
 }
 
 export function listLoadCustomers() {

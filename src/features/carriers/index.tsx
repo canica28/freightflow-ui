@@ -70,6 +70,7 @@ export function CarriersPage() {
     },
     { key: 'equipment', header: 'Equipment', render: (c) => c.equipment || '—' },
     { key: 'expiry', header: 'Insurance expiry', render: (c) => c.expiry || '—' },
+    { key: 'createdBy', header: 'Added By', render: (c) => c.createdByName || '—' },
     {
       key: 'status',
       header: 'Status',

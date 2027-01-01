@@ -2,6 +2,32 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8083'
 ).replace(/\/$/, '')
 
+const TOKEN_KEY = 'freightflow-auth-token'
+
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setAuthToken(token: string) {
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // ignore storage error
+  }
+}
+
+export function clearAuthToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore storage error
+  }
+}
+
 export class ApiError extends Error {
   status: number
   fieldErrors?: Record<string, string>
@@ -14,33 +40,44 @@ export class ApiError extends Error {
   }
 }
 
-export function buildApiUrl(path: string): string {
-  if (/^https?:\/\//i.test(path)) {
-    return path
-  }
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${API_BASE_URL}${normalized}`
+export function buildApiUrl(path: string, attachToken = false): string {
+  const base = /^https?:\/\//i.test(path)
+    ? path
+    : `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
+  if (!attachToken) return base
+  const token = getAuthToken()
+  if (!token) return base
+  const sep = base.includes('?') ? '&' : '?'
+  return `${base}${sep}token=${encodeURIComponent(token)}`
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken()
   const res = await fetch(buildApiUrl(path), {
     ...init,
     headers: {
       ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init?.headers,
     },
   })
 
   if (!res.ok) {
+    if (res.status === 401 && !path.includes('/api/auth/login')) {
+      clearAuthToken()
+      window.dispatchEvent(new Event('freightflow:unauthorized'))
+    }
     let message = `Request failed (${res.status})`
     let fieldErrors: Record<string, string> | undefined
     try {
       const problem = (await res.json()) as {
         detail?: string
         title?: string
+        message?: string
         errors?: Record<string, string>
       }
       if (problem.detail) message = problem.detail
+      else if (problem.message) message = problem.message
       else if (problem.title) message = problem.title
       if (problem.errors) fieldErrors = problem.errors
     } catch {

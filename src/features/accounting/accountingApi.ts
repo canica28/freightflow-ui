@@ -79,9 +79,10 @@ export function listPayableLoadDocuments(loadId: string) {
 export function getPayableDocumentUrl(loadId: string, docId: string) {
   return buildApiUrl(
     `/api/loads/${encodeURIComponent(loadId)}/documents/${encodeURIComponent(docId)}`,
+    true,
   )
 }
 
 export function getPayableRateConfirmUrl(loadId: string) {
-  return buildApiUrl(`/api/shipments/${encodeURIComponent(loadId)}/pdf`)
+  return buildApiUrl(`/api/shipments/${encodeURIComponent(loadId)}/pdf`, true)
 }

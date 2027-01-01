@@ -1,4 +1,12 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, buildApiUrl } from '../../shared/api'
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPut,
+  buildApiUrl,
+  getAuthToken,
+} from '../../shared/api'
 import type { Carrier, CarrierInsurance, Load } from '../../shared/types'
 
 export interface CarrierPayload {
@@ -138,9 +146,14 @@ export async function uploadCarrierAttachment(
   const formData = new FormData()
   formData.append('attachmentType', attachmentType)
   formData.append('file', file)
+  const token = getAuthToken()
   const res = await fetch(
     buildApiUrl(`/api/carriers/${encodeURIComponent(carrierId)}/attachments`),
-    { method: 'POST', body: formData },
+    {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    },
   )
   if (!res.ok) {
     throw new Error(`Upload failed (${res.status})`)
@@ -151,6 +164,7 @@ export async function uploadCarrierAttachment(
 export function getCarrierAttachmentUrl(carrierId: string, attachmentId: string) {
   return buildApiUrl(
     `/api/carriers/${encodeURIComponent(carrierId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    true,
   )
 }
 

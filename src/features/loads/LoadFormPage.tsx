@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../shared/api'
@@ -131,6 +131,7 @@ export function LoadFormPage() {
     reeferType: 'Continuous',
     commodity: '',
     weight: '0',
+    skids: '',
     carrierId: '',
     driverName: '',
     driverPhone: '',
@@ -143,10 +144,14 @@ export function LoadFormPage() {
   })
 
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const loadedIdRef = useRef<string | null>(null)
+  const effectiveId = id ?? existingLoad?.id
 
   useEffect(() => {
+    if (id && loadedIdRef.current === id) return
     let cancelled = false
     Promise.all([
       listLoadCustomers().catch(() => []),
@@ -183,6 +188,7 @@ export function LoadFormPage() {
             reeferType: loadData.reeferType ?? 'Continuous',
             commodity: loadData.commodity ?? '',
             weight: String(loadData.weight ?? 0),
+            skids: loadData.skids != null ? String(loadData.skids) : '',
             carrierId: loadData.carrierId ?? '',
             driverName: loadData.driverName ?? '',
             driverPhone: formatContactNumber(loadData.driverPhone),
@@ -278,6 +284,7 @@ export function LoadFormPage() {
       reeferType: form.equipment === 'Reefer' ? form.reeferType : null,
       commodity: form.commodity.trim(),
       weight: Number(form.weight || 0),
+      skids: form.skids.trim() ? Number(form.skids) : null,
       carrierId: form.carrierId || null,
       driverName: form.driverName.trim() || null,
       driverPhone: form.driverPhone.trim() || null,
@@ -290,9 +297,24 @@ export function LoadFormPage() {
     }
 
     setSubmitting(true)
+    setSaveNotice(null)
     try {
-      const saved = id ? await updateLoad(id, payload) : await createLoad(payload)
-      navigate(`/loads/${saved.id}`)
+      const saved = effectiveId
+        ? await updateLoad(effectiveId, payload)
+        : await createLoad(payload)
+      setExistingLoad(saved)
+      loadedIdRef.current = saved.id
+      if (activeTab === 'load') {
+        if (!id) {
+          navigate(`/loads/${saved.id}/edit`, { replace: true })
+        }
+        setActiveTab('carrier')
+        setSaveNotice(
+          `Load ${saved.loadNumber || saved.id} saved. Add carrier details below or click Cancel.`,
+        )
+      } else {
+        navigate(`/loads/${saved.id}`)
+      }
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Failed to save load.')
     } finally {
@@ -350,6 +372,7 @@ export function LoadFormPage() {
       />
 
       {submitError ? <Notice>{submitError}</Notice> : null}
+      {saveNotice ? <Notice>{saveNotice}</Notice> : null}
 
       <Panel title="Freight Order">
         <TabBar tabs={LOAD_TABS} activeTab={activeTab} onChange={setActiveTab} />
@@ -526,6 +549,15 @@ export function LoadFormPage() {
                   onChange={(e) => setForm((f) => ({ ...f, weight: e.target.value }))}
                 />
                 <TextInput
+                  label="Number of skids"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="e.g. 6"
+                  value={form.skids}
+                  onChange={(e) => setForm((f) => ({ ...f, skids: e.target.value }))}
+                />
+                <TextInput
                   label="Customer rate (CAD)"
                   type="number"
                   min="0"
@@ -544,18 +576,6 @@ export function LoadFormPage() {
                   }
                 />
               </FormGrid>
-
-              <div style={{ marginTop: 14 }}>
-                <TextAreaField
-                  label="Special instructions"
-                  rows={3}
-                  placeholder="Optional warehouse / equipment / appointment notes"
-                  value={form.specialInstructions}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, specialInstructions: e.target.value }))
-                  }
-                />
-              </div>
             </>
           ) : (
             <>
@@ -566,7 +586,17 @@ export function LoadFormPage() {
                   placeholder="Unassigned"
                   options={carrierOptions}
                   value={form.carrierId}
-                  onChange={(e) => setForm((f) => ({ ...f, carrierId: e.target.value }))}
+                  onChange={(e) => {
+                    const nextCarrierId = e.target.value
+                    setForm((f) => ({
+                      ...f,
+                      carrierId: nextCarrierId,
+                      status:
+                        nextCarrierId && (f.status === 'Draft' || f.status === 'Available')
+                          ? 'Carrier assigned'
+                          : f.status,
+                    }))
+                  }}
                 />
                 <TextInput
                   label="Driver name"
@@ -614,6 +644,18 @@ export function LoadFormPage() {
                 />
               </FormGrid>
 
+              <div style={{ marginTop: 14 }}>
+                <TextAreaField
+                  label="Carrier note"
+                  rows={3}
+                  placeholder="Notes printed as Carrier Note on the Rate Confirmation PDF"
+                  value={form.specialInstructions}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, specialInstructions: e.target.value }))
+                  }
+                />
+              </div>
+
               <MarginSummary label="Estimated gross margin" value={liveMargin} />
             </>
           )}
@@ -636,12 +678,16 @@ export function LoadFormPage() {
                 type="button"
                 className="ff-btn-secondary"
                 disabled={submitting}
-                onClick={() => navigate(id ? `/loads/${id}` : '/loads')}
+                onClick={() => navigate(effectiveId ? `/loads/${effectiveId}` : '/loads')}
               >
                 Cancel
               </button>
               <button type="submit" className="ff-btn-primary" disabled={submitting}>
-                {submitting ? 'Saving…' : 'Save load'}
+                {submitting
+                  ? 'Saving…'
+                  : activeTab === 'load'
+                    ? 'Save & Continue to Carrier Details'
+                    : 'Save load'}
               </button>
             </div>
           </div>

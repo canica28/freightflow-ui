@@ -181,7 +181,7 @@ export function LoadDetailPage() {
     setBusy(true)
     try {
       const cloned = await cloneLoad(load.id)
-      navigate(`/loads/${cloned.id}`)
+      navigate(`/loads/${cloned.id}/edit`)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to clone load.')
     } finally {
@@ -415,6 +415,10 @@ export function LoadDetailPage() {
               <span>{load.weight ? `${load.weight} lbs` : '—'}</span>
             </div>
             <div className="ff-detail-field">
+              <span className="ff-detail-label">Skids</span>
+              <span>{load.skids != null ? load.skids : '—'}</span>
+            </div>
+            <div className="ff-detail-field">
               <span className="ff-detail-label">POD Received</span>
               <span>{load.pod ? 'Yes' : 'Pending'}</span>
             </div>
@@ -435,6 +439,10 @@ export function LoadDetailPage() {
                 {load.driverName || 'Unassigned'}
                 {load.driverPhone ? ` (${formatContactNumber(load.driverPhone)})` : ''}
               </span>
+            </div>
+            <div className="ff-detail-field full">
+              <span className="ff-detail-label">Carrier Note</span>
+              <span>{load.specialInstructions || '—'}</span>
             </div>
           </CollapsibleSection>
 
@@ -460,10 +468,6 @@ export function LoadDetailPage() {
           </CollapsibleSection>
 
           <CollapsibleSection title="Instructions & Notes">
-            <div className="ff-detail-field full">
-              <span className="ff-detail-label">Special Instructions</span>
-              <span>{load.specialInstructions || '—'}</span>
-            </div>
             <div className="ff-detail-field full">
               <span className="ff-detail-label">Load Posting Description</span>
               <span>{load.postingDescription || '—'}</span>

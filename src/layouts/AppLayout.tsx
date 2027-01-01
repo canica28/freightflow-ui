@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useAuth } from '../app/auth/useAuth'
 import { useTheme } from '../app/theme/useTheme'
 
 interface NavMenuLink {
@@ -51,11 +52,25 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppLayout({ children }: { children?: ReactNode }) {
   const { theme, toggleTheme } = useTheme()
+  const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const [globalQuery, setGlobalQuery] = useState('')
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
   const navRef = useRef<HTMLDivElement | null>(null)
+
+  const navItems: NavItem[] = isAdmin
+    ? [...NAV_ITEMS, { to: '/employees', label: 'Employees' }]
+    : NAV_ITEMS
+
+  const roleDisplay =
+    user?.role === 'ADMIN'
+      ? 'Admin'
+      : user?.role === 'OPERATION_MANAGER'
+        ? 'Operation Manager'
+        : user?.role === 'DISPATCHER'
+          ? 'Dispatcher'
+          : ''
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -145,13 +160,30 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           >
             {theme === 'light' ? 'Dark' : 'Light'}
           </button>
-          <span className="ff-muted">Demo Logistics · Admin</span>
+          {user ? (
+            <>
+              <span className="ff-muted">
+                {user.fullName} · {roleDisplay}
+              </span>
+              <button
+                type="button"
+                className="ff-btn-secondary"
+                style={{ padding: '7px 11px', fontSize: 12 }}
+                onClick={() => {
+                  logout()
+                  navigate('/auth', { replace: true })
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
       <nav className="ff-appnav" aria-label="Main navigation">
         <span className="ff-appnav-title">Transportation</span>
-        {NAV_ITEMS.map((item) => (
+        {navItems.map((item) => (
           <div
             key={item.to}
             className="ff-nav-item"

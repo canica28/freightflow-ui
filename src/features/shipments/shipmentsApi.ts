@@ -40,5 +40,5 @@ export function updateShipmentStatus(id: string, payload: ShipmentStatusPayload)
 }
 
 export function getShipmentPdfUrl(id: string) {
-  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/pdf`)
+  return buildApiUrl(`/api/shipments/${encodeURIComponent(id)}/pdf`, true)
 }

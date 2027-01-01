@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../../app/auth/useAuth'
 import { ApiError } from '../../shared/api'
 import {
   Button,
@@ -18,22 +19,25 @@ import {
 } from '../../shared/components'
 import type { DataTableColumn, SelectOption } from '../../shared/components'
 import { LOAD_STATUSES } from '../../shared/types'
-import type { Carrier, Load, LoadStatus } from '../../shared/types'
+import type { Carrier, Employee, Load, LoadStatus } from '../../shared/types'
 import {
   calculateLoadMargin,
   formatContactNumber,
   formatCurrency,
   formatScheduleWindow,
 } from '../../shared/utils'
-import { assignCarrier, listLoadCarriers, listLoads } from './loadsApi'
+import { assignCarrier, listLoadCarriers, listLoadOwners, listLoads } from './loadsApi'
 import type { AssignCarrierPayload } from './loadsApi'
 
 export function LoadsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { isAdmin } = useAuth()
 
   const [loads, setLoads] = useState<Load[]>([])
   const [carriers, setCarriers] = useState<Carrier[]>([])
+  const [owners, setOwners] = useState<Employee[]>([])
+  const [ownerFilter, setOwnerFilter] = useState('')
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [selectedStatuses, setSelectedStatuses] = useState<LoadStatus[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,22 +54,25 @@ export function LoadsPage() {
   const [assignError, setAssignError] = useState<string | null>(null)
   const [assigning, setAssigning] = useState(false)
 
-  const fetchLoads = useCallback(async (query: string, statuses: LoadStatus[]) => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      const data = await listLoads(query, statuses)
-      setLoads(data)
-    } catch (err) {
-      setLoadError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load freight orders. Make sure freightflow-api is running.',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const fetchLoads = useCallback(
+    async (query: string, statuses: LoadStatus[], createdById: string) => {
+      setLoading(true)
+      setLoadError(null)
+      try {
+        const data = await listLoads(query, statuses, createdById || undefined)
+        setLoads(data)
+      } catch (err) {
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load freight orders. Make sure freightflow-api is running.',
+        )
+      } finally {
+        setLoading(false)
+      }
+    },
+    [],
+  )
 
   function toggleStatusFilter(status: LoadStatus) {
     setSelectedStatuses((prev) =>
@@ -78,11 +85,16 @@ export function LoadsPage() {
   }, [])
 
   useEffect(() => {
+    if (!isAdmin) return
+    void listLoadOwners().then(setOwners).catch(() => {})
+  }, [isAdmin])
+
+  useEffect(() => {
     const timer = window.setTimeout(() => {
-      void fetchLoads(search, selectedStatuses)
+      void fetchLoads(search, selectedStatuses, ownerFilter)
     }, 200)
     return () => window.clearTimeout(timer)
-  }, [search, selectedStatuses, fetchLoads])
+  }, [search, selectedStatuses, ownerFilter, fetchLoads])
 
   function openAssignModal(load: Load) {
     setAssigningLoad(load)
@@ -214,6 +226,7 @@ export function LoadsPage() {
         ),
     },
     { key: 'status', header: 'Status', render: (l) => <StatusTag status={l.status} /> },
+    { key: 'createdBy', header: 'Added By', render: (l) => l.createdByName || '—' },
     { key: 'revenue', header: 'Customer rate', render: (l) => formatCurrency(l.revenue) },
     {
       key: 'margin',
@@ -242,14 +255,32 @@ export function LoadsPage() {
         className="ff-toolbar"
         style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
       >
-        <input
-          className="ff-input"
-          type="search"
-          placeholder="Search ID, customer, carrier, driver or route"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search loads"
-        />
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input
+            className="ff-input"
+            type="search"
+            placeholder="Search ID, customer, carrier, driver or route"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search loads"
+          />
+          {isAdmin ? (
+            <select
+              className="ff-select"
+              style={{ width: 'auto', minWidth: 210 }}
+              aria-label="Filter by operation manager"
+              value={ownerFilter}
+              onChange={(e) => setOwnerFilter(e.target.value)}
+            >
+              <option value="">All employees</option>
+              {owners.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.fullName}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
         <div
           role="group"
           aria-label="Filter by status"
@@ -289,7 +320,7 @@ export function LoadsPage() {
           <button
             type="button"
             className="ff-btn-secondary"
-            onClick={() => void fetchLoads(search, selectedStatuses)}
+            onClick={() => void fetchLoads(search, selectedStatuses, ownerFilter)}
           >
             Retry
           </button>

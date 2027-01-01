@@ -69,6 +69,7 @@ export function CustomersPage() {
     { key: 'email', header: 'Email', render: (c) => c.email || '—' },
     { key: 'city', header: 'City', render: (c) => c.city || '—' },
     { key: 'terms', header: 'Payment terms', render: (c) => c.terms || 'Net 30' },
+    { key: 'createdBy', header: 'Added By', render: (c) => c.createdByName || '—' },
   ]
 
   return (
